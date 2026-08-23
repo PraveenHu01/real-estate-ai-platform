@@ -1,5 +1,44 @@
 import React from 'react';
-import { ArrowLeftRight, Check, X, TrendingUp, ShieldCheck, Bed, Bath, Maximize2 } from 'lucide-react';
+import { ArrowLeftRight } from 'lucide-react';
+import { safetyBand } from './CrimeHeatMap';
+
+// Loan assumptions behind the EMI row. They were buried in an expression and
+// never shown, so the figure looked like a quote rather than a rough estimate.
+const LTV = 0.8;
+const ANNUAL_RATE = 0.085;
+const TENURE_YEARS = 20;
+
+const calcEmi = (priceLakhs) => {
+  if (!(priceLakhs > 0)) return null;
+  const principal = priceLakhs * LTV * 100000;
+  const r = ANNUAL_RATE / 12;
+  const n = TENURE_YEARS * 12;
+  return Math.round((principal * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1));
+};
+
+/**
+ * Which side wins a row, or null.
+ *
+ * Every `highlight` in the old version was a bare `a < b ? 'A' : 'B'`, so a tie
+ * silently crowned B, and a missing figure on either side compared an invented
+ * default against a real number. Both sides must be real, and equal is a draw.
+ */
+const better = (a, b, dir) => {
+  if (a == null || b == null || Number.isNaN(Number(a)) || Number.isNaN(Number(b))) return null;
+  if (Number(a) === Number(b)) return null;
+  const aWins = dir === 'lower' ? Number(a) < Number(b) : Number(a) > Number(b);
+  return aWins ? 'A' : 'B';
+};
+
+const perSqft = (p) => (p.area_sqft > 0 ? Math.round((p.price_lakhs * 100000) / p.area_sqft) : null);
+
+const rupees = (n) => (n == null ? null : `₹${n.toLocaleString('en-IN')}`);
+const metres = (n) => (n == null ? null : `${n} m`);
+
+const safetyText = (score) => {
+  const band = safetyBand(score);
+  return band ? `${score} / 6 (${band.label})` : null;
+};
 
 export default function PropertyComparator({ propA, propB }) {
   if (!propA || !propB) {
@@ -10,22 +49,63 @@ export default function PropertyComparator({ propA, propB }) {
     );
   }
 
-  const calcEmi = (priceLakhs) => Math.round(((priceLakhs * 0.8 * 100000) * (0.085/12) * Math.pow(1 + 0.085/12, 240)) / (Math.pow(1 + 0.085/12, 240) - 1));
+  const aSchool = propA.nearby_facilities?.school_dist_m ?? null;
+  const bSchool = propB.nearby_facilities?.school_dist_m ?? null;
+  const aMetro = propA.nearby_facilities?.metro_dist_m ?? null;
+  const bMetro = propB.nearby_facilities?.metro_dist_m ?? null;
 
+  // Nothing on this table is invented any more. Every AI figure used to have a
+  // hardcoded fallback, and they were asymmetric — ROI fell back to 44.4% for A
+  // against 52.3% for B, the rating to 9.3 against 9.6, metro distance to
+  // 1200 m against 400 m — so an unscored pair of listings always declared B
+  // the better investment. The crime row went further and appended the literal
+  // words "(Safe)" to A and "(Very Safe)" to B whatever the numbers were.
   const compareRows = [
-    { label: 'Property Title', valA: propA.title, valB: propB.title, isHeader: true },
     { label: 'City & Location', valA: `${propA.location}, ${propA.city}`, valB: `${propB.location}, ${propB.city}` },
-    { label: 'Price (Lakhs)', valA: `₹${propA.price_lakhs} Lakhs`, valB: `₹${propB.price_lakhs} Lakhs`, highlight: propA.price_lakhs < propB.price_lakhs ? 'A' : 'B' },
-    { label: 'Built-up Area', valA: `${propA.area_sqft} sq.ft`, valB: `${propB.area_sqft} sq.ft`, highlight: propA.area_sqft > propB.area_sqft ? 'A' : 'B' },
-    { label: 'Price per sq.ft', valA: `₹${Math.round((propA.price_lakhs * 100000) / propA.area_sqft)}`, valB: `₹${Math.round((propB.price_lakhs * 100000) / propB.area_sqft)}` },
+    {
+      label: 'Price', valA: `₹${propA.price_lakhs} Lakhs`, valB: `₹${propB.price_lakhs} Lakhs`,
+      highlight: better(propA.price_lakhs, propB.price_lakhs, 'lower'),
+    },
+    {
+      label: 'Built-up Area', valA: `${propA.area_sqft} sq.ft`, valB: `${propB.area_sqft} sq.ft`,
+      highlight: better(propA.area_sqft, propB.area_sqft, 'higher'),
+    },
+    {
+      label: 'Price per sq.ft', valA: rupees(perSqft(propA)), valB: rupees(perSqft(propB)),
+      highlight: better(perSqft(propA), perSqft(propB), 'lower'),
+    },
     { label: 'Bedrooms / Baths', valA: `${propA.bedrooms} BHK / ${propA.bathrooms} Baths`, valB: `${propB.bedrooms} BHK / ${propB.bathrooms} Baths` },
-    { label: 'Est. Monthly EMI', valA: `₹${calcEmi(propA.price_lakhs).toLocaleString('en-IN')}`, valB: `₹${calcEmi(propB.price_lakhs).toLocaleString('en-IN')}` },
-    { label: 'Projected 5Y ROI', valA: `+${propA.roi_5y_pct || 44.4}%`, valB: `+${propB.roi_5y_pct || 52.3}%`, highlight: (propA.roi_5y_pct || 44.4) > (propB.roi_5y_pct || 52.3) ? 'A' : 'B' },
-    { label: 'AI Investment Score', valA: `${propA.ai_rating || 9.3} / 10`, valB: `${propB.ai_rating || 9.6} / 10`, highlight: (propA.ai_rating || 9.3) > (propB.ai_rating || 9.6) ? 'A' : 'B' },
-    { label: 'Crime Safety Score', valA: `${propA.crime_score || 2.2} (Safe)`, valB: `${propB.crime_score || 2.1} (Very Safe)` },
-    { label: 'School Distance', valA: `${propA.nearby_facilities?.school_dist_m || 450} meters`, valB: `${propB.nearby_facilities?.school_dist_m || 500} meters` },
-    { label: 'Metro Proximity', valA: `${propA.nearby_facilities?.metro_dist_m || 1200} meters`, valB: `${propB.nearby_facilities?.metro_dist_m || 400} meters`, highlight: (propA.nearby_facilities?.metro_dist_m || 1200) < (propB.nearby_facilities?.metro_dist_m || 400) ? 'A' : 'B' },
-    { label: 'Furnished Status', valA: propA.furnished, valB: propB.furnished }
+    {
+      label: `Est. EMI (${TENURE_YEARS}y @ ${(ANNUAL_RATE * 100).toFixed(1)}%, ${LTV * 100}% loan)`,
+      valA: rupees(calcEmi(propA.price_lakhs)), valB: rupees(calcEmi(propB.price_lakhs)),
+      highlight: better(calcEmi(propA.price_lakhs), calcEmi(propB.price_lakhs), 'lower'),
+    },
+    {
+      label: 'Projected 5Y ROI',
+      valA: propA.roi_5y_pct != null ? `${propA.roi_5y_pct > 0 ? '+' : ''}${propA.roi_5y_pct}%` : null,
+      valB: propB.roi_5y_pct != null ? `${propB.roi_5y_pct > 0 ? '+' : ''}${propB.roi_5y_pct}%` : null,
+      highlight: better(propA.roi_5y_pct, propB.roi_5y_pct, 'higher'),
+    },
+    {
+      label: 'AI Investment Score',
+      valA: propA.ai_rating != null ? `${propA.ai_rating} / 10` : null,
+      valB: propB.ai_rating != null ? `${propB.ai_rating} / 10` : null,
+      highlight: better(propA.ai_rating, propB.ai_rating, 'higher'),
+    },
+    {
+      label: 'Crime Index (lower is safer)',
+      valA: safetyText(propA.crime_score), valB: safetyText(propB.crime_score),
+      highlight: better(propA.crime_score, propB.crime_score, 'lower'),
+    },
+    {
+      label: 'School Distance', valA: metres(aSchool), valB: metres(bSchool),
+      highlight: better(aSchool, bSchool, 'lower'),
+    },
+    {
+      label: 'Metro Proximity', valA: metres(aMetro), valB: metres(bMetro),
+      highlight: better(aMetro, bMetro, 'lower'),
+    },
+    { label: 'Furnished Status', valA: propA.furnished, valB: propB.furnished },
   ];
 
   return (
@@ -36,7 +116,9 @@ export default function PropertyComparator({ propA, propB }) {
         </div>
         <div>
           <h3 className="text-lg font-bold text-white">Side-by-Side Property Comparison</h3>
-          <p className="text-xs text-slate-400">Compare price, ROI, EMI, safety, and nearby amenities</p>
+          <p className="text-xs text-slate-400">
+            Rows with a dash have not been scored for that listing, so there is nothing to compare
+          </p>
         </div>
       </div>
 
@@ -50,15 +132,11 @@ export default function PropertyComparator({ propA, propB }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/60">
-            {compareRows.map((row, idx) => (
-              <tr key={idx} className="hover:bg-slate-900/50 transition">
+            {compareRows.map((row) => (
+              <tr key={row.label} className="hover:bg-slate-900/50 transition">
                 <td className="py-3 px-4 font-semibold text-slate-300">{row.label}</td>
-                <td className={`py-3 px-4 ${row.highlight === 'A' ? 'text-emerald-400 font-bold bg-emerald-500/10' : 'text-slate-200'}`}>
-                  {row.valA}
-                </td>
-                <td className={`py-3 px-4 ${row.highlight === 'B' ? 'text-emerald-400 font-bold bg-emerald-500/10' : 'text-slate-200'}`}>
-                  {row.valB}
-                </td>
+                <Cell value={row.valA} won={row.highlight === 'A'} />
+                <Cell value={row.valB} won={row.highlight === 'B'} />
               </tr>
             ))}
           </tbody>
@@ -67,3 +145,9 @@ export default function PropertyComparator({ propA, propB }) {
     </div>
   );
 }
+
+const Cell = ({ value, won }) => (
+  <td className={`py-3 px-4 ${won ? 'text-emerald-400 font-bold bg-emerald-500/10' : 'text-slate-200'}`}>
+    {value == null || value === '' ? <span className="text-slate-500">—</span> : value}
+  </td>
+);

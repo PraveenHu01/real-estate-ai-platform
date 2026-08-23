@@ -785,16 +785,17 @@ function enrichProperty(p, index = 0) {
     ? `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}` 
     : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`);
   
-  const caption = p.ai_image_caption || `AI Visual Inspection: Verified ${p.bedrooms || 2}BHK ${p.furnished || 'Semi-Furnished'} property in ${p.location}, ${p.city} featuring spacious living layouts, ample natural lighting, and modern architecture.`;
-
+  // ai_image_caption / image_type used to be added here: a template string
+  // claiming "AI Visual Inspection: Verified <n>BHK ... featuring spacious
+  // living layouts, ample natural lighting, and modern architecture" for every
+  // listing, and image_type hardcoded to 'real'. No image was inspected, so
+  // both are gone and nothing renders them.
   const realImages = (p.images && p.images.length >= 3) ? p.images : getRealPropertyImages(p, index);
 
   return {
     ...p,
     images: realImages,
     google_maps_url: gmap,
-    image_type: 'real',
-    ai_image_caption: caption,
   };
 }
 

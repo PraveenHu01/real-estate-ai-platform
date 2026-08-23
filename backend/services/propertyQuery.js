@@ -53,8 +53,11 @@ function project(p, { withMedia = false } = {}) {
     lat: p.lat,
     lng: p.lng,
     google_maps_url: gmap,
-    image_type: p.image_type || 'real',
-    ai_image_caption: p.ai_image_caption || `AI Visual Inspection: Verified ${p.bedrooms || 2}BHK ${p.furnished || 'Semi-Furnished'} residence in ${p.location}, ${p.city}.`,
+    // image_type and ai_image_caption used to be sent from here. The caption was
+    // a template string reading "AI Visual Inspection: Verified <n>BHK ... in
+    // <locality>" — no image was inspected and nothing was verified — and
+    // image_type defaulted to 'real' for every row regardless. Nothing renders
+    // either field any more.
     images: p.images,
     description: p.description,
     isFeatured: p.isFeatured,

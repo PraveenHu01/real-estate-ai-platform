@@ -325,8 +325,6 @@ function generateCatalogue({ perCity = 18, seed = 20260806, startIdx = 200 } = {
       const latVal = Math.round((info.lat + between(rng, -0.075, 0.075)) * 10000) / 10000;
       const lngVal = Math.round((info.lng + between(rng, -0.075, 0.075)) * 10000) / 10000;
 
-      const ai_image_caption = `AI Visual Insights: ${bedrooms}BHK ${furnished} ${bedrooms >= 4 ? 'villa' : 'apartment'} in ${locality}, ${city} with premium layout, ample natural daylight, and strategic transit access.`;
-
       idx += 1;
       out.push({
         id: `prop-${idx}`,
