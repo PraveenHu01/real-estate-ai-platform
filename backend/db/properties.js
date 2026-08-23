@@ -81,6 +81,7 @@ function toProperty(row) {
       phone: row.seller_phone || '',
       email: row.seller_email || '',
     },
+    assignedAgentId: row.assigned_agent_id || null,
     createdAt: num(row.created_at, null),
     updatedAt: num(row.updated_at, null),
   };
@@ -289,6 +290,14 @@ async function updatePropertyStatus(id, status) {
   return toProperty(res.rows[0]);
 }
 
+async function updatePropertyAgent(id, agentId) {
+  const res = await query(
+    'UPDATE properties SET assigned_agent_id = $1, updated_at = $2 WHERE id = $3 RETURNING *',
+    [agentId || null, Date.now(), id]
+  );
+  return toProperty(res.rows[0]);
+}
+
 /**
  * The approved catalogue for the AI tool layer, which filters and sorts in JS.
  * Bounded by AI_CATALOGUE_CAP — see the note on that constant.
@@ -450,6 +459,7 @@ module.exports = {
   countProperties,
   insertProperty,
   updatePropertyStatus,
+  updatePropertyAgent,
   loadApproved,
   cityCounts,
   localityCounts,

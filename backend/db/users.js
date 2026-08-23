@@ -159,10 +159,35 @@ async function consumeVerificationToken(id) {
   await query('UPDATE verification_tokens SET used_at = $1 WHERE id = $2', [Date.now(), id]);
 }
 
+async function listAgents() {
+  try {
+    const { rows } = await query(
+      "SELECT id, name, email_enc, phone_enc, role, created_at FROM users WHERE role IN ('Agent', 'Admin', 'Seller') ORDER BY name ASC"
+    );
+    return rows.map(toUser).filter(Boolean);
+  } catch (err) {
+    console.warn('[users] listAgents fallback:', err.message);
+    return [];
+  }
+}
+
+async function listAllUsers({ limit = 50, offset = 0 } = {}) {
+  try {
+    const { rows } = await query(
+      "SELECT id, name, email_enc, phone_enc, role, created_at FROM users ORDER BY created_at DESC LIMIT $1 OFFSET $2",
+      [limit, offset]
+    );
+    return rows.map(toUser).filter(Boolean);
+  } catch (err) {
+    return [];
+  }
+}
+
 module.exports = {
   toUser, createUser, findByEmail, findById, findRawById,
   isLocked, recordFailedAttempt, resetFailedAttempts,
   setEmailVerified, setPassword, setMfaSecret, enableMfa, getMfaSecret, countUsers,
+  listAgents, listAllUsers,
   storeRefreshToken, findRefreshToken, revokeRefreshToken, revokeAllUserTokens,
   storeVerificationToken, findVerificationToken, consumeVerificationToken,
   LOCKOUT_THRESHOLD, LOCKOUT_DURATION_MS,

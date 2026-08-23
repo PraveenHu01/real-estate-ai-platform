@@ -241,25 +241,50 @@ CREATE INDEX IF NOT EXISTS idx_messages_receiver_id ON messages(receiver_id);
 CREATE INDEX IF NOT EXISTS idx_messages_created_at ON messages(created_at);
 
 -- ---------------------------------------------------------------------------
--- 6. Blog Posts & Market Insights
+-- 7. Agency Settings (White-Label & Small Business Customization)
 -- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS blog_posts (
+CREATE TABLE IF NOT EXISTS agency_settings (
+  id TEXT PRIMARY KEY DEFAULT 'default',
+  agency_name TEXT NOT NULL DEFAULT 'Apex Realty Advisory',
+  tagline TEXT DEFAULT 'AI-Powered Premier Property & Investment Consulting',
+  logo_url TEXT DEFAULT '',
+  primary_color TEXT DEFAULT '#2563eb',
+  phone TEXT DEFAULT '+91 98765 43210',
+  whatsapp TEXT DEFAULT '919876543210',
+  email TEXT DEFAULT 'contact@apexrealty.com',
+  address TEXT DEFAULT 'Floor 4, Cyber City Skyline, Sector 29, Gurugram, India',
+  license_number TEXT DEFAULT 'RERA-HR-2024-8849',
+  custom_domain TEXT DEFAULT '',
+  features JSONB DEFAULT '{"whatsapp_inquiry": true, "brochure_download": true, "ai_valuation": true, "agent_routing": true, "site_visit_booking": true}'::jsonb,
+  updated_at BIGINT NOT NULL
+);
+
+-- ---------------------------------------------------------------------------
+-- 8. Leads CRM & Buyer Inquiries
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS leads (
   id TEXT PRIMARY KEY,
-  author_id TEXT REFERENCES users(id) ON DELETE SET NULL,
-  title TEXT NOT NULL,
-  slug TEXT UNIQUE NOT NULL,
-  excerpt TEXT,
-  content TEXT NOT NULL,
-  cover_image TEXT,
-  tags JSONB DEFAULT '[]'::jsonb,
-  is_published BOOLEAN DEFAULT TRUE,
-  view_count INTEGER DEFAULT 0,
-  published_at BIGINT,
+  property_id TEXT REFERENCES properties(id) ON DELETE SET NULL,
+  property_title TEXT,
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  email TEXT,
+  inquiry_type TEXT CHECK (inquiry_type IN ('Site_Visit', 'Price_Quote', 'WhatsApp_Click', 'General_Inquiry', 'Brochure_Request')) DEFAULT 'Site_Visit',
+  preferred_date TEXT,
+  message TEXT,
+  budget_range TEXT,
+  status TEXT CHECK (status IN ('New', 'Contacted', 'Visit_Scheduled', 'Negotiating', 'Closed', 'Lost')) DEFAULT 'New',
+  assigned_agent_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  notes TEXT DEFAULT '',
   created_at BIGINT NOT NULL,
   updated_at BIGINT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_blog_posts_slug ON blog_posts(slug);
-CREATE INDEX IF NOT EXISTS idx_blog_posts_author_id ON blog_posts(author_id);
-CREATE INDEX IF NOT EXISTS idx_blog_posts_is_published ON blog_posts(is_published);
+CREATE INDEX IF NOT EXISTS idx_leads_property_id ON leads(property_id);
+CREATE INDEX IF NOT EXISTS idx_leads_status ON leads(status);
+CREATE INDEX IF NOT EXISTS idx_leads_assigned_agent ON leads(assigned_agent_id);
+CREATE INDEX IF NOT EXISTS idx_leads_created_at ON leads(created_at DESC);
+
+-- Columns added for multi-agent brokerage support
+ALTER TABLE properties ADD COLUMN IF NOT EXISTS assigned_agent_id TEXT REFERENCES users(id) ON DELETE SET NULL;
 

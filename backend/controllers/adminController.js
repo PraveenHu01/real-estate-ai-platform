@@ -1,4 +1,5 @@
-const { getAdminMetrics, findProperties, updatePropertyStatus } = require('../db/properties');
+const { getAdminMetrics, findProperties, updatePropertyStatus, updatePropertyAgent } = require('../db/properties');
+const { listAgents, listAllUsers } = require('../db/users');
 
 // Statuses an Admin may set from the review queue. Must stay a subset of the
 // properties.status CHECK constraint, or the update fails at the database.
@@ -6,15 +7,16 @@ const REVIEW_STATUSES = ['Approved', 'Rejected', 'Pending', 'Sold', 'Rented'];
 
 exports.getAdminDashboard = async (req, res) => {
   try {
-    const [metrics, page] = await Promise.all([
+    const [metrics, page, agents] = await Promise.all([
       getAdminMetrics(),
       // 'all' is the explicit opt-out from the Approved-only default. Passing
       // `status: null` here used to fall through to that default, so the review
       // queue could never show the Pending listings it exists to show.
       findProperties({ status: 'all', limit: 60 }),
+      listAgents(),
     ]);
 
-    res.json({ metrics, properties: page.properties, total: page.total });
+    res.json({ metrics, properties: page.properties, total: page.total, agents });
   } catch (err) {
     // No substitute figures. An Admin acting on invented counts is worse than
     // an Admin who can see the dashboard is down.
@@ -45,6 +47,41 @@ exports.updateListingStatus = async (req, res) => {
   }
 };
 
+exports.assignPropertyAgent = async (req, res) => {
+  const { id } = req.params;
+  const { agentId } = req.body || {};
+
+  try {
+    const updated = await updatePropertyAgent(id, agentId);
+    if (!updated) return res.status(404).json({ message: 'Property not found' });
+
+    res.json({ message: 'Assigned agent updated successfully', property: updated });
+  } catch (err) {
+    console.error('[assignPropertyAgent]', err);
+    res.status(503).json({ message: 'Could not assign agent. Please try again.' });
+  }
+};
+
+exports.getAgents = async (req, res) => {
+  try {
+    const agents = await listAgents();
+    res.json({ success: true, agents });
+  } catch (err) {
+    console.error('[getAgents]', err);
+    res.status(500).json({ message: 'Failed to list agents' });
+  }
+};
+
+exports.getUsers = async (req, res) => {
+  try {
+    const users = await listAllUsers();
+    res.json({ success: true, users });
+  } catch (err) {
+    console.error('[getUsers]', err);
+    res.status(500).json({ message: 'Failed to list users' });
+  }
+};
+
 exports.retrainModel = async (req, res) => {
   try {
     const val = require('../utils/valuationModel');
@@ -62,3 +99,4 @@ exports.retrainModel = async (req, res) => {
     res.status(500).json({ message: err.message });
   }
 };
+

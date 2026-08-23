@@ -2,6 +2,7 @@ import React, { useContext, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { WishlistContext } from '../context/WishlistContext';
+import { useAgency } from '../context/AgencyContext';
 import {
   Building2, Sparkles, TrendingUp, Calculator, Bookmark, MessageSquare,
   ShieldCheck, BarChart3, PlusCircle, LogIn, LogOut, User, Menu, X
@@ -11,6 +12,7 @@ import ThemeToggle from './ThemeToggle';
 export default function Navbar() {
   const { user, logout } = useContext(AuthContext);
   const { wishlistIds } = useContext(WishlistContext);
+  const { agency } = useAgency();
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
 
@@ -21,15 +23,19 @@ export default function Navbar() {
           
           {/* Brand Logo */}
           <Link to="/" className="flex items-center space-x-3 group">
-            <div className="w-11 h-11 rounded-xl overflow-hidden shadow-lg group-hover:scale-105 transition-transform border border-blue-500/30">
-              <img src="/logo.png" alt="InvestAI Logo" className="w-full h-full object-cover" />
+            <div className="w-11 h-11 rounded-xl overflow-hidden shadow-lg group-hover:scale-105 transition-transform border border-blue-500/30 bg-blue-600 flex items-center justify-center text-white font-black text-xl">
+              {agency?.logoUrl ? (
+                <img src={agency.logoUrl} alt={agency.agencyName} className="w-full h-full object-cover" />
+              ) : (
+                '🏢'
+              )}
             </div>
             <div>
               <span className="text-2xl font-extrabold bg-gradient-to-r from-white via-slate-100 to-blue-400 bg-clip-text text-transparent tracking-tight">
-                Invest<span className="text-blue-500">AI</span>
+                {agency?.agencyName || 'InvestAI'}
               </span>
               <span className="block text-[10px] uppercase font-bold tracking-widest text-slate-400 -mt-1">
-                Real Estate Platform
+                {agency?.tagline ? agency.tagline.slice(0, 32) : 'Real Estate AI Platform'}
               </span>
             </div>
           </Link>

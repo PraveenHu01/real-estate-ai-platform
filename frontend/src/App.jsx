@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { WishlistProvider } from './context/WishlistContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { AgencyProvider } from './context/AgencyContext';
 
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -32,49 +33,52 @@ import MfaSetupPage from './pages/MfaSetupPage';
 export default function App() {
   return (
     <ThemeProvider>
-      <AuthProvider>
-        <WishlistProvider>
-          <Router>
-            <div className="min-h-screen flex flex-col transition-colors duration-200">
-              <Navbar />
+      <AgencyProvider>
+        <AuthProvider>
+          <WishlistProvider>
+            <Router>
+              <div className="min-h-screen flex flex-col transition-colors duration-200">
+                <Navbar />
 
-            <main className="flex-1">
-              <Routes>
-                <Route path="/" element={<Home />} />
-                <Route path="/properties" element={<PropertiesPage />} />
-                <Route path="/property/:id" element={<PropertyDetailsPage />} />
-                {/* Guarded here rather than inside the page: ProtectedRoute
-                    waits for the session to load first, and the server rejects
-                    a non-Seller POST anyway. */}
-                <Route path="/add-property" element={<ProtectedRoute requiredRole="Seller"><AddPropertyPage /></ProtectedRoute>} />
-                <Route path="/ai-recommendations" element={<AIRecommendationsPage />} />
-                <Route path="/price-predictor" element={<PricePredictorPage />} />
-                <Route path="/investment-analysis" element={<InvestmentAnalysisPage />} />
-                <Route path="/compare" element={<ComparePage />} />
-                <Route path="/wishlist" element={<WishlistPage />} />
-                <Route path="/emi-calculator" element={<LoanCalculatorPage />} />
-                <Route path="/chat" element={<ChatPage />} />
-                <Route path="/analytics" element={<AnalyticsPage />} />
+              <main className="flex-1">
+                <Routes>
+                  <Route path="/" element={<Home />} />
+                  <Route path="/properties" element={<PropertiesPage />} />
+                  <Route path="/property/:id" element={<PropertyDetailsPage />} />
+                  {/* Guarded here rather than inside the page: ProtectedRoute
+                      waits for the session to load first, and the server rejects
+                      a non-Seller POST anyway. */}
+                  <Route path="/add-property" element={<ProtectedRoute requiredRole="Seller"><AddPropertyPage /></ProtectedRoute>} />
+                  <Route path="/ai-recommendations" element={<AIRecommendationsPage />} />
+                  <Route path="/price-predictor" element={<PricePredictorPage />} />
+                  <Route path="/investment-analysis" element={<InvestmentAnalysisPage />} />
+                  <Route path="/compare" element={<ComparePage />} />
+                  <Route path="/wishlist" element={<WishlistPage />} />
+                  <Route path="/emi-calculator" element={<LoanCalculatorPage />} />
+                  <Route path="/chat" element={<ChatPage />} />
+                  <Route path="/analytics" element={<AnalyticsPage />} />
 
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/register" element={<RegisterPage />} />
-                <Route path="/verify-email" element={<VerifyEmailPage />} />
-                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-                <Route path="/reset-password" element={<ResetPasswordPage />} />
-                <Route path="/mfa-setup" element={<ProtectedRoute><MfaSetupPage /></ProtectedRoute>} />
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route path="/register" element={<RegisterPage />} />
+                  <Route path="/verify-email" element={<VerifyEmailPage />} />
+                  <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                  <Route path="/reset-password" element={<ResetPasswordPage />} />
+                  <Route path="/mfa-setup" element={<ProtectedRoute><MfaSetupPage /></ProtectedRoute>} />
 
-                <Route path="/admin" element={<ProtectedRoute requiredRole="Admin"><AdminDashboard /></ProtectedRoute>} />
-              </Routes>
-            </main>
+                  <Route path="/admin" element={<ProtectedRoute requiredRole="Admin"><AdminDashboard /></ProtectedRoute>} />
+                </Routes>
+              </main>
 
-            <Footer />
+              <Footer />
 
-            {/* Floating AI Chatbot Widget - available everywhere */}
-            <AIChatbotWidget />
-          </div>
-        </Router>
-      </WishlistProvider>
-    </AuthProvider>
+              {/* Floating AI Chatbot Widget - available everywhere */}
+              <AIChatbotWidget />
+            </div>
+          </Router>
+        </WishlistProvider>
+      </AuthProvider>
+    </AgencyProvider>
     </ThemeProvider>
   );
 }
+

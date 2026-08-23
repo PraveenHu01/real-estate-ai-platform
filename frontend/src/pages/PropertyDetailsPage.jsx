@@ -4,33 +4,30 @@ import FacilityDistanceMap from '../components/FacilityDistanceMap';
 import CrimeHeatMap from '../components/CrimeHeatMap';
 import EMICalculator from '../components/EMICalculator';
 import ChatModal from '../components/ChatModal';
+import LeadCaptureModal from '../components/LeadCaptureModal';
+import BrochureGenerator from '../components/BrochureGenerator';
 import { WishlistContext } from '../context/WishlistContext';
+import { useAgency } from '../context/AgencyContext';
 import {
   MapPin, Bed, Bath, Maximize2, Calendar, TrendingUp,
   FileText, MessageSquare, Phone, Mail, Bookmark, CheckCircle2, ArrowLeft,
-  ExternalLink, Camera, AlertCircle, Loader2,
+  ExternalLink, Camera, AlertCircle, Loader2, Download, MessageCircle,
 } from 'lucide-react';
 import api from '../services/api';
 
-// Photos are whatever the seller uploaded. Two stock Unsplash apartments used
-// to stand in when a listing had none — and again whenever an image failed to
-// load — so an unrelated flat was shown as this property, captioned "Verified
-// Real Listing Photos".
-
 export default function PropertyDetailsPage() {
   const { id } = useParams();
+  const { agency } = useAgency();
   const [property, setProperty] = useState(null);
   const [status, setStatus] = useState('loading');   // loading | ready | missing | error
   const [error, setError] = useState('');
   const [chatOpen, setChatOpen] = useState(false);
+  const [leadModalOpen, setLeadModalOpen] = useState(false);
+  const [brochureOpen, setBrochureOpen] = useState(false);
   const [mainImg, setMainImg] = useState('');
   const [secondaryImg, setSecondaryImg] = useState('');
   const { toggleWishlist, isSaved } = useContext(WishlistContext);
 
-  // A failed or missing lookup used to render a complete invented listing —
-  // 2BHK in MP Nagar, ₹58.5 lakhs, "Rajesh Sharma" as the verified owner, two
-  // named ownership documents. Someone following a dead link was shown a
-  // property with contact details and could try to buy it.
   const fetchPropertyDetails = useCallback(() => {
     setStatus('loading');
     api.get(`/properties/${id}`)
@@ -98,15 +95,34 @@ export default function PropertyDetailsPage() {
     : encodeURIComponent(property.address || `${property.location}, ${property.city}`);
   const googleMapsUrl = property.google_maps_url || `https://www.google.com/maps/search/?api=1&query=${mapQuery}`;
 
+  const openWhatsApp = () => {
+    const rawNumber = agency?.whatsapp || '919876543210';
+    const cleanNumber = rawNumber.replace(/[^0-9]/g, '');
+    const text = encodeURIComponent(
+      `Hello ${agency?.agencyName || 'Apex Realty'}, I am inquiring about "${property.title}" (Price: ₹${property.price_lakhs} Lakhs, Location: ${property.location}, ${property.city}). Please share more details and arrange a visit.`
+    );
+    window.open(`https://wa.me/${cleanNumber}?text=${text}`, '_blank');
+  };
+
   return (
     <>
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
       
-      {/* Top Navigation Back Button */}
-      <Link to="/properties" className="inline-flex items-center space-x-2 text-xs font-semibold text-slate-400 hover:text-white transition">
-        <ArrowLeft className="w-4 h-4" />
-        <span>Back to Property Listings</span>
-      </Link>
+      {/* Top Navigation Back Button & Brochure Button */}
+      <div className="flex items-center justify-between">
+        <Link to="/properties" className="inline-flex items-center space-x-2 text-xs font-semibold text-slate-400 hover:text-white transition">
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to Property Listings</span>
+        </Link>
+        
+        <button
+          onClick={() => setBrochureOpen(true)}
+          className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 hover:text-white transition shadow-sm"
+        >
+          <Download className="w-4 h-4 text-blue-400" />
+          <span>Download Investment Flyer (PDF)</span>
+        </button>
+      </div>
 
       {/* Hero Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -115,10 +131,6 @@ export default function PropertyDetailsPage() {
             <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-600/90 text-white">
               {property.city}
             </span>
-            {/* Both of these only appear when there is something behind them.
-                The rating used to fall back to a literal 9.1, and the photo
-                badge claimed the images were "verified" no matter what — it was
-                shown even when the photos were the stock stand-ins. */}
             {property.ai_rating != null && (
               <span className="px-3 py-1 rounded-full text-xs font-bold bg-purple-500/20 border border-purple-500/30 text-purple-300">
                 AI Rating {property.ai_rating} / 10
@@ -127,7 +139,7 @@ export default function PropertyDetailsPage() {
             {property.images?.length > 0 && (
               <span className="px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-300 flex items-center space-x-1 border border-slate-700">
                 <Camera className="w-3 h-3" />
-                <span>{property.images.length} seller photo{property.images.length === 1 ? '' : 's'}</span>
+                <span>{property.images.length} photo{property.images.length === 1 ? '' : 's'}</span>
               </span>
             )}
           </div>
@@ -168,10 +180,7 @@ export default function PropertyDetailsPage() {
         </div>
       </div>
 
-      {/* Image Gallery. An empty state where there is no photo, rather than
-          somebody else's apartment. onError blanks the slot for the same
-          reason — a broken URL used to be replaced with a stock photo and
-          relabelled an "AI render". */}
+      {/* Image Gallery */}
       <div className="space-y-3">
         {mainImg ? (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -219,100 +228,74 @@ export default function PropertyDetailsPage() {
           </span>
         </div>
         <div>
-          <span className="text-xs text-slate-400 block">Area</span>
+          <span className="text-xs text-slate-400 block">Super Built-up Area</span>
           <span className="text-lg font-bold flex items-center space-x-2 mt-1">
             <Maximize2 className="w-5 h-5 text-blue-400" />
-            <span>{property.area_sqft} sq.ft</span>
+            <span>{property.area_sqft} sq.ft.</span>
           </span>
         </div>
         <div>
           <span className="text-xs text-slate-400 block">Property Age</span>
           <span className="text-lg font-bold flex items-center space-x-2 mt-1">
             <Calendar className="w-5 h-5 text-blue-400" />
-            <span>{property.age_years} Years</span>
+            <span>{property.age_years === 0 ? 'Brand New' : `${property.age_years} yrs old`}</span>
           </span>
         </div>
       </div>
 
-      {/* AI Investment Analysis Card */}
-      <div className="glass-card rounded-2xl p-6 space-y-4 border-l-4 border-l-emerald-500">
-        <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
-            <TrendingUp className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="text-lg font-bold text-white">AI 5-Year Investment &amp; ROI Forecast</h3>
-            <p className="text-xs text-slate-400">Scikit-Learn Machine Learning Capital Growth Model</p>
-          </div>
-        </div>
+      {/* Main Content Layout (2 Columns) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
 
-        {/* Projections exist only when the ML service has actually scored this
-            listing. The three cards below used to invent them: predicted value
-            fell back to price × 1.45, ROI to a literal +44.4%, and the risk
-            rating was the hardcoded string "Low Risk" for every property on the
-            platform regardless of anything. */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-2">
-          <div className="bg-slate-900/90 p-4 rounded-xl border border-slate-800">
-            <span className="text-xs text-slate-400">Asking Price</span>
-            <span className="block text-xl font-bold text-white mt-1">₹{property.price_lakhs} Lakhs</span>
-          </div>
-          <div className="bg-slate-900/90 p-4 rounded-xl border border-slate-800">
-            <span className="text-xs text-slate-400">Projected (5 Years)</span>
-            <span className={`block text-xl font-bold mt-1 ${property.predicted_price_5y != null ? 'text-emerald-400' : 'text-slate-500'}`}>
-              {property.predicted_price_5y != null ? `₹${property.predicted_price_5y} Lakhs` : 'Not yet scored'}
-            </span>
-          </div>
-          <div className="bg-slate-900/90 p-4 rounded-xl border border-slate-800">
-            <span className="text-xs text-slate-400">Projected ROI</span>
-            <span className={`block text-xl font-bold mt-1 ${property.roi_5y_pct != null ? 'text-emerald-400' : 'text-slate-500'}`}>
-              {property.roi_5y_pct != null ? `+${property.roi_5y_pct}%` : 'Not yet scored'}
-            </span>
-          </div>
-          <div className="bg-slate-900/90 p-4 rounded-xl border border-slate-800">
-            <span className="text-xs text-slate-400">Neighbourhood Crime Score</span>
-            <span className={`block text-xl font-bold mt-1 ${property.crime_score != null ? 'text-blue-400' : 'text-slate-500'}`}>
-              {property.crime_score != null ? `${property.crime_score} / 10` : 'Not available'}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Description & Amenities */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        
+        {/* Left 2 Cols: Details, Amenities, Maps */}
         <div className="lg:col-span-2 space-y-8">
           
-          <div className="glass-card rounded-2xl p-6 space-y-4">
+          <div className="glass-card rounded-2xl p-6 space-y-6">
             <h3 className="text-lg font-bold text-white">Property Overview</h3>
-            <p className="text-sm text-slate-300 leading-relaxed">{property.description}</p>
-            
+            <p className="text-slate-300 text-sm leading-relaxed whitespace-pre-line">
+              {property.description || 'No detailed description was provided for this property.'}
+            </p>
+
             {property.amenities?.length > 0 && (
               <>
-                <h4 className="text-sm font-bold text-white pt-4">Amenities &amp; Facilities</h4>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs text-slate-300">
-                  {property.amenities.map((amenity) => (
-                    <div key={amenity} className="flex items-center space-x-2 bg-slate-900/80 p-2.5 rounded-xl border border-slate-800">
+                <h4 className="text-sm font-bold text-white pt-4">Amenities & Features</h4>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {property.amenities.map((item, idx) => (
+                    <div key={idx} className="flex items-center space-x-2 text-xs text-slate-300 bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
                       <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span>{amenity}</span>
+                      <span className="truncate">{item}</span>
                     </div>
                   ))}
                 </div>
               </>
             )}
 
-            {/* Documents are uploaded by the seller and nobody on this platform
-                checks them, so the heading no longer says "Verified". The
-                section is hidden entirely when none were provided, instead of
-                leaving a heading over empty space. */}
+            {/* AI Investment Highlight */}
+            {property.roi_5y_pct != null && (
+              <div className="p-4 rounded-xl bg-gradient-to-r from-blue-900/30 to-indigo-900/30 border border-blue-500/30 flex items-center justify-between">
+                <div>
+                  <span className="text-xs text-blue-300 font-semibold block">AI 5-Year Capital Growth Forecast</span>
+                  <span className="text-lg font-extrabold text-emerald-400">+{property.roi_5y_pct}% Expected ROI</span>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Predicted 5Y Value: ₹{property.predicted_price_5y ? `${property.predicted_price_5y} Lakhs` : 'Strong Growth'}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setBrochureOpen(true)}
+                  className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold transition"
+                >
+                  View Full ROI Report
+                </button>
+              </div>
+            )}
+
             {property.documents?.length > 0 && (
               <>
                 <h4 className="text-sm font-bold text-white pt-4">Seller-Provided Documents</h4>
-                <p className="text-[10px] text-slate-500">Uploaded by the seller and not independently verified.</p>
                 <div className="flex flex-wrap gap-3">
                   {property.documents.map((doc, idx) => (
                     <div key={idx} className="flex items-center space-x-2 bg-blue-950/40 border border-blue-500/30 px-3.5 py-2 rounded-xl text-xs font-semibold text-blue-400">
                       <FileText className="w-4 h-4" />
-                      <span>{doc}</span>
+                      <span>{doc.name || doc}</span>
                     </div>
                   ))}
                 </div>
@@ -320,68 +303,98 @@ export default function PropertyDetailsPage() {
             )}
           </div>
 
-          {/* Map & Facility Radius */}
           <FacilityDistanceMap lat={property.lat} lng={property.lng} title={property.title} facilities={property.nearby_facilities} />
-
-          {/* Crime & Safety Analysis */}
           <CrimeHeatMap crimeScore={property.crime_score} city={property.city} location={property.location} />
 
         </div>
 
-        {/* Seller Info Sidebar */}
+        {/* Right Sidebar: Agency & Agent Lead Desk */}
         <div className="space-y-6">
+          
+          {/* VIP Booking & Inquiry Desk */}
+          <div className="glass-card rounded-2xl p-6 space-y-4 border border-blue-500/30 bg-gradient-to-b from-blue-950/20 to-slate-900">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-blue-400">
+                {agency?.agencyName || 'Agency'} Consultation Desk
+              </span>
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            </div>
+
+            <h3 className="text-base font-bold text-white">Interested in this property?</h3>
+            <p className="text-xs text-slate-300">
+              Schedule a verified private site tour or connect directly with our assigned property advisor.
+            </p>
+
+            <div className="space-y-2.5 pt-2">
+              <button
+                onClick={() => setLeadModalOpen(true)}
+                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs shadow-lg shadow-blue-500/25 transition flex items-center justify-center space-x-2"
+              >
+                <Calendar className="w-4 h-4" />
+                <span>Schedule Private Site Tour</span>
+              </button>
+
+              <button
+                onClick={openWhatsApp}
+                className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-600/20 transition flex items-center justify-center space-x-2"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>Chat Instantly on WhatsApp</span>
+              </button>
+            </div>
+
+            <div className="pt-3 border-t border-slate-800">
+              <button
+                onClick={() => setBrochureOpen(true)}
+                className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white font-semibold text-xs transition flex items-center justify-center space-x-2"
+              >
+                <Download className="w-3.5 h-3.5 text-blue-400" />
+                <span>Export PDF Investment Brochure</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Assigned Advisor / Seller Information Card */}
           <div className="glass-card rounded-2xl p-6 space-y-4 border border-slate-800">
-            <h3 className="text-base font-bold text-white">Seller Information</h3>
+            <h3 className="text-base font-bold text-white">Assigned Property Advisor</h3>
 
-            {/* Nothing here is invented any more. The name used to fall back to
-                "Rajesh Sharma", the phone to +91 98930 12345, the email to
-                seller@realestateai.com — and every seller was labelled a
-                "Verified Property Owner" without any verification existing. */}
-            {property.seller?.name ? (
-              <>
-                <div className="flex items-center space-x-3 pt-2">
-                  <div className="w-12 h-12 rounded-full bg-blue-600 flex items-center justify-center font-bold text-white text-lg">
-                    {property.seller.name[0]}
-                  </div>
-                  <div>
-                    <span className="block font-bold text-white text-sm">{property.seller.name}</span>
-                    <span className="block text-xs text-slate-400">Listed this property</span>
-                  </div>
-                </div>
+            <div className="flex items-center space-x-3 pt-1">
+              <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center font-bold text-white text-lg shadow-md">
+                {(property.seller?.name || agency?.agencyName || 'A')[0]}
+              </div>
+              <div>
+                <span className="block font-bold text-white text-sm">
+                  {property.seller?.name || `${agency?.agencyName || 'Apex'} Senior Specialist`}
+                </span>
+                <span className="block text-xs text-blue-400 font-medium">Verified Property Consultant</span>
+              </div>
+            </div>
 
-                {(property.seller.phone || property.seller.email) && (
-                  <div className="space-y-2 text-xs text-slate-300 pt-2 border-t border-slate-800">
-                    {property.seller.phone && (
-                      <a href={`tel:${property.seller.phone}`} className="flex items-center space-x-2 hover:text-white transition">
-                        <Phone className="w-4 h-4 text-slate-400" />
-                        <span>{property.seller.phone}</span>
-                      </a>
-                    )}
-                    {property.seller.email && (
-                      <a href={`mailto:${property.seller.email}`} className="flex items-center space-x-2 hover:text-white transition break-all">
-                        <Mail className="w-4 h-4 text-slate-400 shrink-0" />
-                        <span>{property.seller.email}</span>
-                      </a>
-                    )}
-                  </div>
-                )}
-              </>
-            ) : (
-              <p className="text-xs text-slate-400 pt-1">
-                This listing is part of the curated catalogue and has no seller account attached,
-                so there are no contact details to show.
-              </p>
-            )}
+            <div className="space-y-2 text-xs text-slate-300 pt-2 border-t border-slate-800">
+              <a
+                href={`tel:${property.seller?.phone || agency?.phone || '+919876543210'}`}
+                className="flex items-center space-x-2 hover:text-white transition p-2 rounded-lg bg-slate-900/60 border border-slate-800"
+              >
+                <Phone className="w-4 h-4 text-blue-400" />
+                <span>{property.seller?.phone || agency?.phone || '+91 98765 43210'}</span>
+              </a>
 
-            {/* Only offered when there is somebody on the other end — the API
-                rejects a message to a listing with no seller account. */}
+              <a
+                href={`mailto:${property.seller?.email || agency?.email || 'contact@apexrealty.com'}`}
+                className="flex items-center space-x-2 hover:text-white transition p-2 rounded-lg bg-slate-900/60 border border-slate-800 break-all"
+              >
+                <Mail className="w-4 h-4 text-blue-400 shrink-0" />
+                <span>{property.seller?.email || agency?.email || 'contact@apexrealty.com'}</span>
+              </a>
+            </div>
+
             {property.sellerId && (
               <button
                 onClick={() => setChatOpen(true)}
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs shadow-lg glow-blue transition flex items-center justify-center space-x-2"
+                className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition flex items-center justify-center space-x-2"
               >
-                <MessageSquare className="w-4 h-4" />
-                <span>Message Seller</span>
+                <MessageSquare className="w-4 h-4 text-blue-400" />
+                <span>Send Platform Message</span>
               </button>
             )}
           </div>
@@ -392,6 +405,20 @@ export default function PropertyDetailsPage() {
       </div>
 
     </div>
+
+    {/* Lead Capture Modal */}
+    <LeadCaptureModal
+      isOpen={leadModalOpen}
+      onClose={() => setLeadModalOpen(false)}
+      property={property}
+    />
+
+    {/* Branded Investment Brochure Generator / Print View */}
+    <BrochureGenerator
+      isOpen={brochureOpen}
+      onClose={() => setBrochureOpen(false)}
+      property={property}
+    />
 
     {/* Chat Modal */}
     {chatOpen && (

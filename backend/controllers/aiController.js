@@ -207,17 +207,14 @@ function modelledSuggestions({ city, budget_lakhs, bedrooms, preferred_locality,
     const fullAddress = `${locality}, ${city}`;
     const latVal = profile.lat || 20.5937;
     const lngVal = profile.lng || 78.9629;
-    const ai_image_caption = `AI Architectural Concept: Modern ${bhk}BHK layout in ${locality}, ${city} designed with open living space, floor-to-ceiling glass, and energy-efficient lighting.`;
-
-    const modelImages = bhk >= 3 
-      ? [
-          'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80',
-          'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=80',
-        ]
-      : [
-          'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=1200&q=80',
-          'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=80',
-        ];
+    // No images, no caption. These entries are price-model output for a market
+    // with no inventory — there is no building to photograph. This used to
+    // attach two stock Unsplash flats and a caption reading "AI Architectural
+    // Concept: Modern <n>BHK layout in <locality> designed with open living
+    // space, floor-to-ceiling glass, and energy-efficient lighting", plus
+    // image_type: 'ai_rendered' for photos that were neither renders nor of
+    // this address. The card now shows "No photo provided" beside its
+    // "Modelled estimate" badge, which is the truth.
 
     return {
       id: `model-${city.toLowerCase().replace(/\s+/g, '-')}-${i + 1}`,
@@ -228,9 +225,7 @@ function modelledSuggestions({ city, budget_lakhs, bedrooms, preferred_locality,
       lat: latVal,
       lng: lngVal,
       google_maps_url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}`,
-      image_type: 'ai_rendered',
-      ai_image_caption,
-      images: modelImages,
+      images: [],
       price_lakhs,
       area_sqft,
       price_per_sqft: Math.round((price_lakhs * 100000) / area_sqft),

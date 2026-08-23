@@ -1,19 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { MapPin, ChevronDown, Check, X } from 'lucide-react';
+import { MapPin, ChevronDown, Check, X, AlertCircle, Loader2 } from 'lucide-react';
 import api from '../services/api';
 
-const DEFAULT_LOCALITY_MAP = {
-  Mumbai: ["Bandra West", "Andheri East", "Powai", "Thane West", "Navi Mumbai", "Worli", "Juhu", "Kandivali West", "Lower Parel"],
-  Delhi: ["Dwarka", "Vasant Kunj", "Rohini", "South Extension", "Janakpuri", "Saket", "Greater Kailash", "Pitampura", "Connaught Place"],
-  Gurgaon: ["Sector 84 Gurgaon", "Sector 81 Gurgaon", "Sector 66 Gurgaon", "DLF Phase 5", "Golf Course Road", "Cyber City", "Sohna Road"],
-  Bengaluru: ["Indiranagar", "Koramangala", "Whitefield", "HSR Layout", "Electronic City", "Hebbal", "Sarjapur Road", "Bellandur", "Jayanagar"],
-  Hyderabad: ["Gachibowli", "Hitec City", "Madhapur", "Kondapur", "Jubilee Hills", "Banjara Hills", "Nizampet", "Kukatpally", "Nanakramguda"],
-  Kolkata: ["New Town", "Salt Lake", "Ballygunge", "Rajarhat", "Alipore", "EM Bypass", "Garia", "Behala", "Howrah"],
-  Pune: ["Kothrud", "Baner", "Wakad", "Hinjewadi", "Viman Nagar", "Kharadi", "Aundh", "Hadapsar", "Magarpatta"],
-  Noida: ["Sector 62", "Sector 137", "Sector 150", "Sector 75", "Sector 128", "Sector 18", "Greater Noida West"],
-  Bhopal: ["MP Nagar", "Arera Colony", "Kolar Road", "Hoshangabad Road", "Bawadiya Kalan", "Chuna Bhatti"],
-  Indore: ["Vijay Nagar", "Palasia", "Bypass Road", "Rau", "AB Road", "Mahalaxmi Nagar"],
-};
+// There used to be a DEFAULT_LOCALITY_MAP here: ten cities of localities kept in
+// the browser and substituted whenever the API returned nothing or failed. It
+// was a duplicate of data the server already owns — and it had drifted, listing
+// "Thane West", "Kandivali West" and "Lower Parel" for Mumbai where
+// backend/utils/cityProfiles.js has "Thane", "Malad West" and "Borivali". So the
+// dropdown offered areas under the heading "Available Areas" that the platform
+// cannot price and has never had a listing in, and on "All India" it flattened
+// every city together, putting "MP Nagar" next to "Sector 62" with no city
+// shown. The server response already covers the real gap: GET
+// /properties/localities returns live localities with their counts *and* the
+// priced-but-empty ones flagged isLive: false. This is a free-text input, so
+// anyone can still type an area that is on neither list.
 
 export default function LocalitySuggest({
   city = 'All',
@@ -27,6 +27,7 @@ export default function LocalitySuggest({
   const [query, setQuery] = useState(value);
   const [localities, setLocalities] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const containerRef = useRef(null);
 
   // Sync external value
@@ -38,28 +39,19 @@ export default function LocalitySuggest({
   useEffect(() => {
     let isMounted = true;
     setLoading(true);
+    setError('');
 
     api.get('/properties/localities', { params: { city: city === 'All' ? undefined : city } })
       .then((res) => {
-        if (isMounted) {
-          const list = res.data.localities || [];
-          if (list.length > 0) {
-            setLocalities(list);
-          } else {
-            // Fallback to client map
-            const fallbackNames = (city !== 'All' && DEFAULT_LOCALITY_MAP[city]) 
-              ? DEFAULT_LOCALITY_MAP[city] 
-              : Object.values(DEFAULT_LOCALITY_MAP).flat();
-            setLocalities(fallbackNames.map((n) => ({ name: n, count: 0, isLive: false })));
-          }
-        }
+        if (isMounted) setLocalities(res.data.localities || []);
       })
       .catch(() => {
+        // Say so rather than substituting a list. An empty dropdown that reads
+        // "0 found" when the request failed tells the user this city has no
+        // areas, which is a different and wrong statement.
         if (isMounted) {
-          const fallbackNames = (city !== 'All' && DEFAULT_LOCALITY_MAP[city]) 
-            ? DEFAULT_LOCALITY_MAP[city] 
-            : Object.values(DEFAULT_LOCALITY_MAP).flat();
-          setLocalities(fallbackNames.map((n) => ({ name: n, count: 0, isLive: false })));
+          setLocalities([]);
+          setError('Could not load areas. You can still type one.');
         }
       })
       .finally(() => {
@@ -150,12 +142,25 @@ export default function LocalitySuggest({
         <div className={`absolute left-0 right-0 z-50 max-h-60 overflow-y-auto rounded-xl bg-slate-900 border border-slate-700 shadow-2xl p-1.5 space-y-1 text-xs backdrop-blur-xl ${
           isUpward ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
         }`}>
+          {/* "Available Areas" overstated it: the list mixes localities that
+              have listings with ones the price model covers but has no listing
+              in. Each row now says which it is, in words. */}
           <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between border-b border-slate-800/80">
-            <span>Available Areas in {city === 'All' ? 'All India' : city}</span>
+            <span>Areas in {city === 'All' ? 'All India' : city}</span>
             <span className="text-blue-400 font-semibold">{filtered.length} found</span>
           </div>
 
-          {filtered.length > 0 ? (
+          {loading ? (
+            <div className="px-3 py-3 flex items-center justify-center space-x-2 text-slate-400 text-xs">
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <span>Loading areas...</span>
+            </div>
+          ) : error ? (
+            <div className="px-3 py-3 flex items-start space-x-2 text-amber-300 text-xs">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          ) : filtered.length > 0 ? (
             filtered.map((loc) => {
               const isSelected = query.toLowerCase() === loc.name.toLowerCase();
               return (
@@ -175,9 +180,13 @@ export default function LocalitySuggest({
                   </div>
 
                   <div className="flex items-center space-x-1.5 flex-shrink-0 ml-2">
-                    {loc.isLive && (
+                    {loc.isLive ? (
                       <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                         {loc.count > 0 ? `${loc.count} listings` : 'Active'}
+                      </span>
+                    ) : (
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-800 text-slate-400 border border-slate-700">
+                        No listings yet
                       </span>
                     )}
                     {isSelected && <Check className="w-3.5 h-3.5 text-blue-400" />}
@@ -187,7 +196,13 @@ export default function LocalitySuggest({
             })
           ) : (
             <div className="px-3 py-3 text-center text-slate-400 text-xs">
-              No matching area found for "{query}".
+              {/* Two different things, and they used to print the same sentence
+                  with an empty quoted string when there was no query at all. */}
+              {query.trim()
+                ? `No area matching "${query.trim()}" — you can use it anyway.`
+                : city === 'All'
+                  ? 'Pick a city to see its areas, or type one.'
+                  : `No areas on record for ${city} yet. You can type one.`}
             </div>
           )}
         </div>

@@ -337,8 +337,9 @@ function generateCatalogue({ perCity = 18, seed = 20260806, startIdx = 200 } = {
         lat: latVal,
         lng: lngVal,
         google_maps_url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}`,
-        image_type: 'real',
-        ai_image_caption,
+        // No image_type / ai_image_caption. The caption was a template reading
+        // "AI Visual Insights: ... with premium layout, ample natural daylight,
+        // and strategic transit access" — written without looking at any image.
         price_lakhs,
         area_sqft,
         bedrooms,

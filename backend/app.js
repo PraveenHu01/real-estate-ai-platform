@@ -40,6 +40,8 @@ const adminRoutes = require('./routes/adminRoutes');
 const chatRoutes = require('./routes/chatRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
 const uploadRoutes = require('./routes/uploadRoutes');
+const agencyRoutes = require('./routes/agencyRoutes');
+const leadRoutes = require('./routes/leadRoutes');
 
 const app = express();
 
@@ -106,6 +108,8 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/upload', uploadRoutes);
+app.use('/api/agency', agencyRoutes);
+app.use('/api/leads', leadRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({
