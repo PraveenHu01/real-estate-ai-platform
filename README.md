@@ -1,8 +1,8 @@
 # 🏢 AI-Powered Real Estate Investment & Property Recommendation Platform
 
-> **Resume Title:** AI-Powered Real Estate Investment & Property Recommendation Platform using React, Node.js, MongoDB, Python, Machine Learning, Google Maps, and JWT Authentication
+> **Resume Title:** AI-Powered Real Estate Investment & Property Recommendation Platform using React, Node.js, PostgreSQL, Python, Machine Learning, Leaflet Maps, and JWT Authentication
 
-A full-stack, production-grade web application that helps users **buy, rent, and invest in properties** using Artificial Intelligence — featuring ML price prediction, 5-year ROI forecasts, crime safety analysis, and real-time buyer-seller chat.
+A full-stack, production-grade web application that helps users **buy, rent, and invest in properties** using Artificial Intelligence — featuring ML price prediction, 5-year ROI forecasts, crime safety analysis, and buyer-seller chat.
 
 ---
 
@@ -10,12 +10,13 @@ A full-stack, production-grade web application that helps users **buy, rent, and
 
 | Layer | Technology |
 |---|---|
-| **Frontend** | React 18 (Vite), Tailwind CSS, Recharts, Leaflet Maps, Socket.IO Client |
-| **Backend** | Node.js, Express.js, Socket.IO, JWT Auth, bcryptjs, MongoDB/Mongoose |
+| **Frontend** | React 18 (Vite), Tailwind CSS, Recharts, Leaflet Maps |
+| **Backend** | Node.js, Express.js, JWT Auth, Argon2id, PostgreSQL (`pg`) |
 | **ML Service** | Python, FastAPI, Scikit-Learn (Random Forest), Pandas, NumPy, Joblib |
-| **Database** | MongoDB (with in-memory fallback for demo) |
+| **Database** | PostgreSQL — the single source of truth for users, listings, and messages |
+| **File storage** | Vercel Blob (direct browser upload for photos and documents) |
 | **Maps** | Leaflet + OpenStreetMap (free, no API key required) |
-| **Auth** | JWT (JSON Web Tokens), bcrypt password hashing |
+| **Auth** | JWT in HttpOnly cookies, Argon2id password hashing, TOTP two-factor |
 
 ---
 

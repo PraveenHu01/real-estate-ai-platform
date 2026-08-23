@@ -61,11 +61,20 @@ CREATE TABLE IF NOT EXISTS verification_tokens (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   token_hash TEXT NOT NULL UNIQUE,
-  purpose TEXT NOT NULL CHECK (purpose IN ('verify_email','reset_password')),
+  purpose TEXT NOT NULL CHECK (purpose IN ('verify_email','reset_password','mfa_login')),
   expires_at BIGINT NOT NULL,
   used_at BIGINT,
   created_at BIGINT NOT NULL
 );
+
+-- 'mfa_login' was added after the table first shipped. It must be a distinct
+-- purpose: the half-authenticated ticket issued between password and TOTP was
+-- previously stored as 'reset_password', so it could be replayed against the
+-- password-reset endpoint to change a password without the second factor.
+-- DROP-then-ADD rather than ADD IF NOT EXISTS, which constraints do not support.
+ALTER TABLE verification_tokens DROP CONSTRAINT IF EXISTS verification_tokens_purpose_check;
+ALTER TABLE verification_tokens ADD CONSTRAINT verification_tokens_purpose_check
+  CHECK (purpose IN ('verify_email','reset_password','mfa_login'));
 
 CREATE INDEX IF NOT EXISTS idx_verification_tokens_token_hash ON verification_tokens(token_hash);
 CREATE INDEX IF NOT EXISTS idx_verification_tokens_user_id ON verification_tokens(user_id);
@@ -93,12 +102,20 @@ CREATE TABLE IF NOT EXISTS properties (
   floor INTEGER DEFAULT 1,
   total_floors INTEGER DEFAULT 1,
   furnished TEXT CHECK (furnished IN ('Unfurnished', 'Semi-Furnished', 'Fully-Furnished')) DEFAULT 'Semi-Furnished',
-  status TEXT CHECK (status IN ('Pending', 'Approved', 'Rejected', 'Sold', 'Rented')) DEFAULT 'Approved',
+  -- New listings default to Pending: an Admin approves before it becomes public.
+  status TEXT CHECK (status IN ('Pending', 'Approved', 'Rejected', 'Sold', 'Rented')) DEFAULT 'Pending',
   is_featured BOOLEAN DEFAULT FALSE,
   images JSONB DEFAULT '[]'::jsonb,
   amenities JSONB DEFAULT '[]'::jsonb,
   nearby_facilities JSONB DEFAULT '{}'::jsonb,
   ai_metrics JSONB DEFAULT '{}'::jsonb,
+  -- Contact details as entered on the listing form. Kept separate from the
+  -- seller's account record: a seller may list on behalf of an owner, and the
+  -- account email is encrypted for auth use, not for public display.
+  seller_name TEXT,
+  seller_phone TEXT,
+  seller_email TEXT,
+  documents JSONB DEFAULT '[]'::jsonb,
   created_at BIGINT NOT NULL,
   updated_at BIGINT NOT NULL
 );
@@ -107,9 +124,48 @@ CREATE INDEX IF NOT EXISTS idx_properties_city ON properties(city);
 CREATE INDEX IF NOT EXISTS idx_properties_status ON properties(status);
 CREATE INDEX IF NOT EXISTS idx_properties_seller_id ON properties(seller_id);
 CREATE INDEX IF NOT EXISTS idx_properties_price_lakhs ON properties(price_lakhs);
+-- Every listing query ends in ORDER BY created_at DESC; without this the
+-- planner sorts the whole table on each page of results.
+CREATE INDEX IF NOT EXISTS idx_properties_created_at ON properties(created_at DESC);
+-- The common browse query is status + city together.
+CREATE INDEX IF NOT EXISTS idx_properties_status_city ON properties(status, city);
+
+-- Columns added after the table first shipped. ALTER ... IF NOT EXISTS keeps
+-- this file idempotent for environments created before they existed.
+ALTER TABLE properties ADD COLUMN IF NOT EXISTS seller_name TEXT;
+ALTER TABLE properties ADD COLUMN IF NOT EXISTS seller_phone TEXT;
+ALTER TABLE properties ADD COLUMN IF NOT EXISTS seller_email TEXT;
+ALTER TABLE properties ADD COLUMN IF NOT EXISTS documents JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE properties ALTER COLUMN status SET DEFAULT 'Pending';
+
+-- Case-insensitive city/locality filters and the LIKE search cannot use a plain
+-- b-tree on city. Trigram indexes cover both. pg_trgm ships with Neon,
+-- Supabase and Vercel Postgres; if the extension is unavailable the CREATE
+-- EXTENSION fails and the two GIN indexes below are skipped — queries still
+-- work, just with a sequential scan.
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX IF NOT EXISTS idx_properties_title_trgm ON properties USING GIN (LOWER(title) gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_properties_location_trgm ON properties USING GIN (LOWER(location) gin_trgm_ops);
 
 -- ---------------------------------------------------------------------------
--- 2. Orders (Bookings, Token Advances, Property Purchases)
+-- 2. Wishlists (saved properties, one row per user+property)
+-- ---------------------------------------------------------------------------
+-- Previously localStorage-only, so a saved list did not survive a device
+-- change or a cache clear. The UNIQUE pair makes toggling idempotent: a
+-- double-tapped save cannot create duplicates.
+CREATE TABLE IF NOT EXISTS wishlists (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  property_id TEXT NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+  created_at BIGINT NOT NULL,
+  UNIQUE (user_id, property_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_wishlists_user_id ON wishlists(user_id);
+CREATE INDEX IF NOT EXISTS idx_wishlists_property_id ON wishlists(property_id);
+
+-- ---------------------------------------------------------------------------
+-- 3. Orders (Bookings, Token Advances, Property Purchases)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS orders (
   id TEXT PRIMARY KEY,
@@ -131,7 +187,7 @@ CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
 CREATE INDEX IF NOT EXISTS idx_orders_created_at ON orders(created_at);
 
 -- ---------------------------------------------------------------------------
--- 3. Payment Records (Transactions & Receipts)
+-- 4. Payment Records (Transactions & Receipts)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS payment_records (
   id TEXT PRIMARY KEY,
@@ -153,7 +209,7 @@ CREATE INDEX IF NOT EXISTS idx_payments_transaction_ref ON payment_records(trans
 CREATE INDEX IF NOT EXISTS idx_payments_status ON payment_records(status);
 
 -- ---------------------------------------------------------------------------
--- 4. Messages & Conversations
+-- 5. Messages & Conversations
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS conversations (
   id TEXT PRIMARY KEY,
@@ -185,7 +241,7 @@ CREATE INDEX IF NOT EXISTS idx_messages_receiver_id ON messages(receiver_id);
 CREATE INDEX IF NOT EXISTS idx_messages_created_at ON messages(created_at);
 
 -- ---------------------------------------------------------------------------
--- 5. Blog Posts & Market Insights
+-- 6. Blog Posts & Market Insights
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS blog_posts (
   id TEXT PRIMARY KEY,

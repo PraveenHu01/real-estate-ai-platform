@@ -2,7 +2,6 @@ const express = require('express');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const helmet = require('helmet');
-const mongoose = require('mongoose');
 require('dotenv').config();
 
 // The Express app, with no listener attached.
@@ -15,6 +14,12 @@ require('dotenv').config();
 // Socket.IO used to live here. It was removed for the Vercel migration:
 // serverless functions cannot hold the long-lived connections it needs.
 // Chat now polls over REST — see routes/chatRoutes.js.
+//
+// MongoDB used to be connected here as a second store for properties and chat,
+// alongside an in-memory seed fallback. Three stores meant the write path and
+// the read path could disagree — a new listing went to Postgres while search
+// read Mongo — and the in-memory tier could not survive a container recycle.
+// Postgres is now the only store.
 
 // Auth secrets must exist before anything reads them. In development genKeys
 // writes any missing ones to backend/.env. In production it refuses to
@@ -34,6 +39,7 @@ const aiRoutes = require('./routes/aiRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const chatRoutes = require('./routes/chatRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
+const uploadRoutes = require('./routes/uploadRoutes');
 
 const app = express();
 
@@ -85,34 +91,12 @@ app.use(helmet({
 // incompatible with credentialed requests.
 app.use(cors(corsOptions));
 
-app.use(express.json({ limit: '100kb' }));   // bound request body size
+// Bounded request body. Photos never travel through here — the browser uploads
+// them straight to Vercel Blob and posts only the resulting URLs, which is what
+// keeps a listing with a dozen photos well inside this limit. Base64 image data
+// in the body was the reason submissions used to fail with 413.
+app.use(express.json({ limit: '100kb' }));
 app.use(cookieParser());
-
-// ---------------------------------------------------------------------------
-// MongoDB (optional) — backs properties and chat only. Auth is Postgres.
-// The connection promise is cached on globalThis so warm serverless
-// invocations reuse one connection instead of opening a new one per request.
-// ---------------------------------------------------------------------------
-const MONGO_KEY = Symbol.for('realestate.mongo.conn');
-
-function connectMongo() {
-  if (!process.env.MONGO_URI) return null;
-  if (globalThis[MONGO_KEY]) return globalThis[MONGO_KEY];
-
-  globalThis[MONGO_KEY] = mongoose
-    .connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 5000 })
-    .then(() => console.log('MongoDB connected (properties/chat)'))
-    .catch((err) => {
-      console.log('MongoDB unavailable — properties fall back to seed data:', err.message);
-      // Reset so a later request can retry rather than caching the failure.
-      globalThis[MONGO_KEY] = undefined;
-    });
-
-  return globalThis[MONGO_KEY];
-}
-
-// Kick off the connection without blocking route registration.
-connectMongo();
 
 // Routes
 app.use('/api/auth', authRoutes);
@@ -121,6 +105,7 @@ app.use('/api/ai', aiRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/upload', uploadRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({
@@ -129,7 +114,9 @@ app.get('/api/health', (req, res) => {
     version: '2.1.0',
     auth: 'Postgres + Argon2id + JWT (HttpOnly cookies)',
     database: process.env.DATABASE_URL ? 'configured' : 'DATABASE_URL missing',
-    mongodb: mongoose.connection.readyState === 1 ? 'connected' : 'not connected (seed data in use)',
+    // Named so a failing deploy can be diagnosed from this endpoint alone:
+    // without the Blob token, photo upload is the feature that breaks.
+    photo_storage: process.env.BLOB_READ_WRITE_TOKEN ? 'vercel blob' : 'BLOB_READ_WRITE_TOKEN missing',
     ai_provider: process.env.GROQ_API_KEY ? 'groq' : (process.env.GEMINI_API_KEY ? 'gemini' : 'fallback only'),
   });
 });
@@ -139,4 +126,4 @@ app.use('/api', (req, res) => {
   res.status(404).json({ message: `No such endpoint: ${req.method} ${req.path}` });
 });
 
-module.exports = { app, connectMongo, isAllowedOrigin };
+module.exports = { app, isAllowedOrigin };

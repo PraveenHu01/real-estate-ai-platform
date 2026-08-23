@@ -144,36 +144,15 @@ const CITIES = {
   },
 };
 
-const VILLA_IMAGES = [
-  'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=1200&q=80',
-];
-
-const APARTMENT_IMAGES = [
-  'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1494526585095-c41746248156?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1567496898669-ee935f5f647a?auto=format&fit=crop&w=1200&q=80',
-];
-
-const LUXURY_INTERIOR_IMAGES = [
-  'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1536376072261-38c91010655c?auto=format&fit=crop&w=1200&q=80',
-];
-
-const AI_FALLBACK_IMAGES = [
-  'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=80',
-];
+const {
+  VILLA_EXTERIORS,
+  APARTMENT_EXTERIORS,
+  LIVING_ROOMS,
+  BEDROOMS,
+  KITCHENS,
+  BALCONIES_AMENITIES,
+  getRealPropertyImages,
+} = require('./realImages');
 
 const BASE_AMENITIES = ['Elevator', 'Security Guard', 'Power Backup', 'Covered Parking', 'Water Supply', 'Intercom'];
 const MID_AMENITIES = ['Gym', 'Children Play Area', 'Clubhouse', 'Landscaped Garden', 'CCTV Security', 'Jogging Track'];
@@ -333,14 +312,14 @@ function generateCatalogue({ perCity = 18, seed = 20260806, startIdx = 200 } = {
       const nDocs = intBetween(rng, 1, 3);
       const documents = [...new Set(Array.from({ length: nDocs }, () => pick(rng, DOCUMENTS)))];
 
-      // Curate real images matching the property type & tier
-      let pool = APARTMENT_IMAGES;
-      if (bedrooms >= 4 || tier === 2) {
-        pool = VILLA_IMAGES;
-      }
-      const primaryImg = pick(rng, pool);
-      const interiorImg = pick(rng, LUXURY_INTERIOR_IMAGES);
-      const images = [primaryImg, interiorImg];
+      // Curate real images matching the property type & tier with high diversity
+      const isVilla = bedrooms >= 4 || tier === 2;
+      const exteriorPool = isVilla ? VILLA_EXTERIORS : APARTMENT_EXTERIORS;
+      const primaryImg = exteriorPool[(i + Math.floor(rng() * exteriorPool.length)) % exteriorPool.length];
+      const livingImg = LIVING_ROOMS[(i * 3 + Math.floor(rng() * LIVING_ROOMS.length)) % LIVING_ROOMS.length];
+      const bedroomImg = BEDROOMS[(i * 5 + Math.floor(rng() * BEDROOMS.length)) % BEDROOMS.length];
+      const kitchenImg = KITCHENS[(i * 7 + Math.floor(rng() * KITCHENS.length)) % KITCHENS.length];
+      const images = [primaryImg, livingImg, bedroomImg, kitchenImg];
 
       const fullAddress = `${locality}, ${city}, ${info.state}`;
       const latVal = Math.round((info.lat + between(rng, -0.075, 0.075)) * 10000) / 10000;

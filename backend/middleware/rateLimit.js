@@ -82,4 +82,30 @@ const aiLimiter = rateLimit({
   },
 });
 
-module.exports = { loginLimiter, registerLimiter, forgotPasswordLimiter, aiLimiter, AI_MAX_PER_HOUR };
+// Blob storage is billed by the gigabyte stored and transferred, so an
+// unthrottled upload token endpoint is the same denial-of-wallet target as the
+// AI routes — worse, because what it leaves behind persists. Keyed by user id
+// only: every upload route sits behind authMiddleware, so there is no guest
+// bucket to fall back to. Generous enough for a listing with a dozen photos
+// plus retries, in a window short enough that a mistake is cheap.
+const UPLOAD_MAX_PER_HOUR = 60;
+
+const uploadLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,  // 1 hour
+  max: UPLOAD_MAX_PER_HOUR,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => (req.user?.id ? `user:${req.user.id}` : `ip:${ipKey(req)}`),
+  handler: (req, res) => {
+    res.status(429).json({
+      message: 'Upload limit reached. Please try again later.',
+      code: 'RATE_LIMIT',
+    });
+  },
+});
+
+module.exports = {
+  loginLimiter, registerLimiter, forgotPasswordLimiter,
+  aiLimiter, AI_MAX_PER_HOUR,
+  uploadLimiter, UPLOAD_MAX_PER_HOUR,
+};

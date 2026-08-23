@@ -6,7 +6,6 @@ import axios from 'axios';
 // Set VITE_API_BASE_URL to a full URL only if you call the backend host directly
 // — that is a cross-site request, so the backend also needs COOKIE_SAMESITE=none.
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
-const ML_BASE_URL = import.meta.env.VITE_ML_BASE_URL || 'http://localhost:8000';
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
@@ -50,9 +49,8 @@ api.interceptors.response.use(
   }
 );
 
-export const mlApi = axios.create({
-  baseURL: ML_BASE_URL,
-  headers: { 'Content-Type': 'application/json' },
-});
+// The ML service is never called from the browser: it holds an internal shared
+// key, so the Express API proxies it. A direct `mlApi` client used to be
+// exported here and was reachable from any page — nothing imported it.
 
 export default api;

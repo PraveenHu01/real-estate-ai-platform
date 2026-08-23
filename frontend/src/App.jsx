@@ -43,7 +43,10 @@ export default function App() {
                 <Route path="/" element={<Home />} />
                 <Route path="/properties" element={<PropertiesPage />} />
                 <Route path="/property/:id" element={<PropertyDetailsPage />} />
-                <Route path="/add-property" element={<AddPropertyPage />} />
+                {/* Guarded here rather than inside the page: ProtectedRoute
+                    waits for the session to load first, and the server rejects
+                    a non-Seller POST anyway. */}
+                <Route path="/add-property" element={<ProtectedRoute requiredRole="Seller"><AddPropertyPage /></ProtectedRoute>} />
                 <Route path="/ai-recommendations" element={<AIRecommendationsPage />} />
                 <Route path="/price-predictor" element={<PricePredictorPage />} />
                 <Route path="/investment-analysis" element={<InvestmentAnalysisPage />} />

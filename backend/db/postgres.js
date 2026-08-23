@@ -63,15 +63,52 @@ async function queryOne(text, params = []) {
   return rows[0] || null;
 }
 
+// Statements that may legitimately fail on managed Postgres — pg_trgm needs a
+// privilege some hosts withhold, and the trigram indexes depend on it. Losing
+// them costs query speed, not correctness, so the migration continues.
+const OPTIONAL_STATEMENT = /CREATE EXTENSION|gin_trgm_ops/i;
+
 /**
  * Apply schema.postgres.sql. Safe to call repeatedly — every statement is
  * IF NOT EXISTS. Run from the migrate script, not on each cold start: doing
  * DDL per invocation adds latency and races when containers start together.
+ *
+ * Statements run one at a time rather than as a single multi-statement query.
+ * Postgres wraps a multi-statement simple query in an implicit transaction, so
+ * one optional failure would roll back the entire schema.
  */
 async function migrate() {
   const sql = fs.readFileSync(SCHEMA_PATH, 'utf8');
-  await query(sql);
-  console.log('[DB] Postgres schema applied');
+
+  // Strip comment lines first so a trailing "-- note;" cannot fake a boundary.
+  // Splitting on ';' is safe for this file: no dollar-quoted bodies, and no
+  // semicolons inside string literals.
+  const statements = sql
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n')
+    .split(';')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  let applied = 0;
+  let skipped = 0;
+  for (const statement of statements) {
+    try {
+      await query(statement);
+      applied += 1;
+    } catch (err) {
+      if (OPTIONAL_STATEMENT.test(statement)) {
+        console.warn(`[DB] Skipped optional statement (${err.message})`);
+        skipped += 1;
+        continue;
+      }
+      // Include the statement — "syntax error at or near" is useless alone.
+      throw new Error(`Migration failed on:\n${statement}\n\n${err.message}`);
+    }
+  }
+
+  console.log(`[DB] Postgres schema applied — ${applied} statements, ${skipped} skipped`);
 }
 
 /**

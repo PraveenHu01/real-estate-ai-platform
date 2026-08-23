@@ -1,82 +1,42 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PropertyCard from '../components/PropertyCard';
 import EMICalculator from '../components/EMICalculator';
-import { 
-  Sparkles, TrendingUp, ShieldCheck, Building2, Search, ArrowRight, 
-  MapPin, Award, CheckCircle, BarChart3, Calculator, Compass 
+import {
+  Sparkles, TrendingUp, ShieldCheck, Search, ArrowRight,
+  MapPin, BarChart3, AlertCircle, Loader2, Building,
 } from 'lucide-react';
 import api from '../services/api';
 
+const FEATURED_COUNT = 6;
+
 export default function Home() {
   const [properties, setProperties] = useState([]);
+  const [status, setStatus] = useState('loading');   // loading | ready | error
   const [selectedCity, setSelectedCity] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+  // Cities that actually have listings, so a pill never leads to an empty
+  // grid. This was a hardcoded array of six city names.
+  const [cities, setCities] = useState(['All']);
 
   useEffect(() => {
-    fetchProperties();
+    api.get('/properties/cities')
+      .then((res) => setCities(['All', ...(res.data.cities || []).map((c) => c.city)]))
+      .catch(() => setCities(['All']));
+  }, []);
+
+  // The catch here used to substitute three invented listings with Unsplash
+  // photos and made-up ROI figures, so a failed request looked like a working
+  // homepage advertising properties that do not exist.
+  const fetchProperties = useCallback(() => {
+    setStatus('loading');
+    // Ask for six, rather than fetching a whole page and slicing it here.
+    api.get('/properties', { params: { city: selectedCity, limit: FEATURED_COUNT } })
+      .then((res) => { setProperties(res.data.properties || []); setStatus('ready'); })
+      .catch(() => setStatus('error'));
   }, [selectedCity]);
 
-  const fetchProperties = async () => {
-    try {
-      const res = await api.get('/properties', { params: { city: selectedCity } });
-      setProperties(res.data.properties || []);
-    } catch (err) {
-      // Fallback
-      setProperties([
-        {
-          id: "prop-101",
-          title: "Luxury 2BHK Apartment in MP Nagar",
-          description: "Spacious 2BHK ready-to-move apartment located in the prime commercial hub of Bhopal.",
-          city: "Bhopal",
-          location: "MP Nagar",
-          price_lakhs: 58.5,
-          area_sqft: 1150,
-          bedrooms: 2,
-          bathrooms: 2,
-          furnished: "Fully-Furnished",
-          images: ["https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=800&q=80"],
-          roi_5y_pct: 44.4,
-          ai_rating: 9.3,
-          isFeatured: true
-        },
-        {
-          id: "prop-102",
-          title: "Premium 3BHK Greens Villa",
-          description: "Exclusive 3BHK independent villa in green Arera Colony.",
-          city: "Bhopal",
-          location: "Arera Colony",
-          price_lakhs: 92.0,
-          area_sqft: 1850,
-          bedrooms: 3,
-          bathrooms: 3,
-          furnished: "Semi-Furnished",
-          images: ["https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=800&q=80"],
-          roi_5y_pct: 47.8,
-          ai_rating: 9.5,
-          isFeatured: true
-        },
-        {
-          id: "prop-103",
-          title: "High-Rise 2BHK Smart Home",
-          description: "Contemporary 2BHK flat in the IT corridor of Vijay Nagar, Indore.",
-          city: "Indore",
-          location: "Vijay Nagar",
-          price_lakhs: 64.0,
-          area_sqft: 1220,
-          bedrooms: 2,
-          bathrooms: 2,
-          furnished: "Fully-Furnished",
-          images: ["https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80"],
-          roi_5y_pct: 52.3,
-          ai_rating: 9.6,
-          isFeatured: true
-        }
-      ]);
-    }
-  };
-
-  const cities = ["All", "Bhopal", "Indore", "Bengaluru", "Mumbai", "Delhi"];
+  useEffect(fetchProperties, [fetchProperties]);
 
   return (
     <div className="space-y-20 pb-16">
@@ -118,8 +78,8 @@ export default function Home() {
                 />
               </div>
 
-              <Link 
-                to={`/properties?search=${searchQuery}`}
+              <Link
+                to={`/properties?search=${encodeURIComponent(searchQuery)}`}
                 className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg glow-blue transition flex items-center justify-center space-x-2"
               >
                 <span>Search Properties</span>
@@ -204,8 +164,14 @@ export default function Home() {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-white">Top Investment Properties ({selectedCity})</h2>
-            <p className="text-xs text-slate-400">Properties rated highest for capital appreciation &amp; neighborhood safety</p>
+            {/* Says what the query actually does. This was "Top Investment
+                Properties ... rated highest for capital appreciation &
+                neighborhood safety", but the listings come back newest-first —
+                no ranking of any kind was applied. */}
+            <h2 className="text-2xl font-bold text-white">
+              Latest Listings{selectedCity !== 'All' && ` in ${selectedCity}`}
+            </h2>
+            <p className="text-xs text-slate-400">The most recently approved properties on the platform</p>
           </div>
           <Link to="/properties" className="text-sm font-semibold text-blue-400 hover:text-blue-300 flex items-center space-x-1">
             <span>View All Listings</span>
@@ -213,11 +179,43 @@ export default function Home() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {properties.slice(0, 6).map((prop) => (
-            <PropertyCard key={prop.id || prop._id} property={prop} />
-          ))}
-        </div>
+        {status === 'loading' ? (
+          <div className="py-16 text-center space-y-3">
+            <Loader2 className="w-7 h-7 text-blue-400 mx-auto animate-spin" />
+            <p className="text-xs text-slate-400">Loading listings...</p>
+          </div>
+        ) : status === 'error' ? (
+          <div className="glass-card rounded-2xl p-12 text-center space-y-4">
+            <AlertCircle className="w-9 h-9 text-red-400 mx-auto" />
+            <h3 className="text-base font-bold text-white">Could Not Load Listings</h3>
+            <p className="text-xs text-slate-400">Something went wrong reaching the catalogue.</p>
+            <button
+              type="button"
+              onClick={fetchProperties}
+              className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition"
+            >
+              Try Again
+            </button>
+          </div>
+        ) : properties.length === 0 ? (
+          <div className="glass-card rounded-2xl p-12 text-center space-y-3">
+            <Building className="w-10 h-10 text-slate-600 mx-auto" />
+            <h3 className="text-base font-bold text-white">
+              No listings {selectedCity === 'All' ? 'yet' : `in ${selectedCity} yet`}
+            </h3>
+            <p className="text-xs text-slate-400">
+              {selectedCity === 'All'
+                ? 'Approved listings appear here as sellers post them.'
+                : 'Try another city, or browse all listings.'}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {properties.map((prop) => (
+              <PropertyCard key={prop.id} property={prop} />
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Mortgage & EMI Tool embedded */}

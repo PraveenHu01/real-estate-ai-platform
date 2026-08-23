@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@vercel/blob": "^0.27.0",
     "axios": "^1.6.0",
     "chart.js": "^4.4.0",
     "leaflet": "^1.9.4",

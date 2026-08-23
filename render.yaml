@@ -68,7 +68,9 @@ services:
         sync: false
       - key: GEMINI_MODEL
         value: gemini-3.6-flash
-      - key: MONGO_URI
+      # Vercel Blob store for listing photos and documents. Without it,
+      # POST /api/upload returns 503 and no listing can be created.
+      - key: BLOB_READ_WRITE_TOKEN
         sync: false
       - key: ML_SERVICE_URL
         sync: false

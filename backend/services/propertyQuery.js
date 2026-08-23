@@ -1,6 +1,4 @@
-const mongoose = require('mongoose');
-const Property = require('../models/Property');
-const { initialProperties } = require('../utils/seedData');
+const { loadApproved, cityCounts, localityCounts } = require('../db/properties');
 
 // Data-access layer behind the AI's tool calls.
 //
@@ -26,7 +24,9 @@ function project(p, { withMedia = false } = {}) {
     location: p.location,
     price_lakhs: p.price_lakhs,
     area_sqft: p.area_sqft,
-    price_per_sqft: Math.round((p.price_lakhs * 100000) / p.area_sqft),
+    // area_sqft can be 0 on a sparsely filled listing; dividing by it yields
+    // Infinity, which JSON.stringify turns into null with no explanation.
+    price_per_sqft: p.area_sqft ? Math.round((p.price_lakhs * 100000) / p.area_sqft) : null,
     bedrooms: p.bedrooms,
     bathrooms: p.bathrooms,
     age_years: p.age_years,
@@ -70,24 +70,19 @@ function project(p, { withMedia = false } = {}) {
 }
 
 /**
- * Read the whole approved catalogue. Prefers MongoDB, falls back to the
- * in-memory seed set — same contract as propertyController.
+ * Read the approved catalogue.
  *
- * The readyState check matters: with no live connection Mongoose *buffers*
- * the query instead of failing fast, so `await Property.find()` would sit for
- * bufferTimeoutMS (10s by default) before rejecting. On a deployment without
- * MONGO_URI that turned every property request into a 10-second stall.
+ * This used to read MongoDB and fall back to the in-memory seed set, while the
+ * write path wrote to Postgres. A newly created listing was therefore invisible
+ * to every AI tool, to the city filter and to the locality suggestions — the
+ * single cause of "my listing disappeared". There is one store now.
+ *
+ * A database failure propagates rather than falling back to seed rows: the
+ * caller turns it into an error the user can see. Answering with seed data
+ * would describe listings that do not exist.
  */
 async function loadAll() {
-  if (mongoose.connection.readyState === 1) {
-    try {
-      const docs = await Property.find({ status: 'Approved' }).lean();
-      if (docs && docs.length > 0) return docs;
-    } catch {
-      // Fall through to seed data.
-    }
-  }
-  return initialProperties.filter((p) => p.status === 'Approved');
+  return loadApproved();
 }
 
 /**
@@ -181,17 +176,25 @@ async function getMarketStats(city) {
 
   if (scope.length === 0) return { city: city || 'All', listings: 0 };
 
-  const avg = (fn) => scope.reduce((sum, p) => sum + (fn(p) || 0), 0) / scope.length;
+  // Only average over listings that actually carry the figure. AI metrics are
+  // nullable — a listing whose projection has not been computed would drag the
+  // average toward zero if counted as 0, reporting a market as worse than it is.
+  const avg = (fn) => {
+    const vals = scope.map(fn).filter((v) => typeof v === 'number' && Number.isFinite(v));
+    if (vals.length === 0) return null;
+    return vals.reduce((sum, v) => sum + v, 0) / vals.length;
+  };
+  const round1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
 
   return {
     city: city || 'All India',
     listings: scope.length,
-    avg_price_lakhs: Math.round(avg((p) => p.price_lakhs) * 10) / 10,
+    avg_price_lakhs: round1(avg((p) => p.price_lakhs)),
     min_price_lakhs: Math.min(...scope.map((p) => p.price_lakhs)),
     max_price_lakhs: Math.max(...scope.map((p) => p.price_lakhs)),
-    avg_price_per_sqft: Math.round(avg((p) => (p.price_lakhs * 100000) / p.area_sqft)),
-    avg_roi_5y_pct: Math.round(avg((p) => p.roi_5y_pct) * 10) / 10,
-    avg_crime_score: Math.round(avg((p) => p.crime_score) * 10) / 10,
+    avg_price_per_sqft: Math.round(avg((p) => (p.area_sqft ? (p.price_lakhs * 100000) / p.area_sqft : null)) || 0),
+    avg_roi_5y_pct: round1(avg((p) => p.roi_5y_pct)),
+    avg_crime_score: round1(avg((p) => p.crime_score)),
     localities: [...new Set(scope.map((p) => p.location))],
   };
 }
@@ -211,58 +214,38 @@ async function getMarketStats(city) {
 async function listCities() {
   const { listProfileCities } = require('../utils/cityProfiles');
 
-  const all = await loadAll();
-  const counts = {};
-  for (const p of all) counts[p.city] = (counts[p.city] || 0) + 1;
+  // Counted in SQL rather than over loadAll(): that read is capped at
+  // AI_CATALOGUE_CAP, so counting its rows would quietly understate every city
+  // once the catalogue outgrows the cap.
+  const withListings = (await cityCounts()).map(({ city, listings }) => ({
+    city, listings, modelled: false,
+  }));
 
-  const withListings = Object.entries(counts)
-    .sort((a, b) => b[1] - a[1])
-    .map(([name, listings]) => ({ city: name, listings, modelled: false }));
-
+  const live = new Set(withListings.map((c) => c.city));
   const modelledOnly = listProfileCities()
-    .filter((name) => !counts[name])
+    .filter((name) => !live.has(name))
     .map((name) => ({ city: name, listings: 0, modelled: true }));
 
   return { cities: [...withListings, ...modelledOnly] };
 }
 
 async function listLocalities(city) {
-  const { cityLocalities, CITY_PROFILES } = require('../utils/cityProfiles');
-  const all = await loadAll();
+  const { cityLocalities } = require('../utils/cityProfiles');
 
-  let targetProps = all;
+  const result = (await localityCounts(city)).map(({ name, count }) => ({
+    name, count, isLive: true,
+  }));
+
+  // Localities we can price but have no listing in yet, so the suggestion box
+  // is useful in a market the platform has not sold into.
   if (city && city !== 'All') {
-    targetProps = all.filter((p) => p.city && p.city.toLowerCase() === city.toLowerCase());
-  }
-
-  const liveCounts = {};
-  for (const p of targetProps) {
-    if (p.location) {
-      liveCounts[p.location] = (liveCounts[p.location] || 0) + 1;
+    const known = new Set(result.map((r) => r.name.toLowerCase()));
+    for (const name of cityLocalities(city)) {
+      if (!known.has(name.toLowerCase())) result.push({ name, count: 0, isLive: false });
     }
   }
 
-  const knownSet = new Set();
-  const result = [];
-
-  // 1. Live catalogue localities
-  for (const [loc, count] of Object.entries(liveCounts)) {
-    knownSet.add(loc.toLowerCase());
-    result.push({ name: loc, count, isLive: true });
-  }
-
-  // 2. Add profile localities for selected city
-  if (city && city !== 'All') {
-    const profLocs = cityLocalities(city);
-    for (const loc of profLocs) {
-      if (!knownSet.has(loc.toLowerCase())) {
-        knownSet.add(loc.toLowerCase());
-        result.push({ name: loc, count: 0, isLive: false });
-      }
-    }
-  }
-
-  // Sort live first by count, then alphabetical
+  // Live localities first by count, then alphabetically.
   result.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 
   return { city: city || 'All', count: result.length, localities: result };

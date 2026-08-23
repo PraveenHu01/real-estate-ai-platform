@@ -773,12 +773,13 @@ const initialProperties = [
 // Tune volume with CATALOGUE_PER_CITY (default 18 -> 360 generated listings).
 // ==========================================================================
 const { generateCatalogue } = require('./generateCatalogue');
+const { getRealPropertyImages } = require('./realImages');
 
 const PER_CITY = Number(process.env.CATALOGUE_PER_CITY) || 18;
 
 const generatedProperties = generateCatalogue({ perCity: PER_CITY });
 
-function enrichProperty(p) {
+function enrichProperty(p, index = 0) {
   const address = p.address || `${p.location}, ${p.city}`;
   const gmap = p.google_maps_url || (p.lat && p.lng 
     ? `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}` 
@@ -786,16 +787,19 @@ function enrichProperty(p) {
   
   const caption = p.ai_image_caption || `AI Visual Inspection: Verified ${p.bedrooms || 2}BHK ${p.furnished || 'Semi-Furnished'} property in ${p.location}, ${p.city} featuring spacious living layouts, ample natural lighting, and modern architecture.`;
 
+  const realImages = (p.images && p.images.length >= 3) ? p.images : getRealPropertyImages(p, index);
+
   return {
     ...p,
+    images: realImages,
     google_maps_url: gmap,
-    image_type: p.image_type || 'real',
+    image_type: 'real',
     ai_image_caption: caption,
   };
 }
 
-const enrichedCurated = initialProperties.map(enrichProperty);
-const enrichedGenerated = generatedProperties.map(enrichProperty);
+const enrichedCurated = initialProperties.map((p, idx) => enrichProperty(p, idx));
+const enrichedGenerated = generatedProperties.map((p, idx) => enrichProperty(p, idx + initialProperties.length));
 const allProperties = [...enrichedCurated, ...enrichedGenerated];
 
 module.exports = {

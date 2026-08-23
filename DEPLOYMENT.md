@@ -97,7 +97,7 @@ Development.
 | `GEMINI_API_KEY` | fallback provider | no |
 | `CLIENT_ORIGIN` | `https://<your-project>.vercel.app` | recommended |
 | `APP_URL` | same as above — used in email links | recommended |
-| `MONGO_URI` | Atlas connection string | for chat persistence |
+| `BLOB_READ_WRITE_TOKEN` | Vercel Blob store token | **yes, to list a property** |
 | `ML_SERVICE_URL` | leave empty | no |
 
 `COOKIE_SAMESITE` should stay unset. The SPA and API share one domain here, so
@@ -142,9 +142,12 @@ in-process store, and each warm container keeps its own counter. The effective
 login limit is `5 x number of containers`, not 5. For a real limit, back it with
 `@upstash/ratelimit` — see the note at the top of `backend/middleware/rateLimit.js`.
 
-**Chat needs MongoDB.** Without `MONGO_URI`, messages live in a per-container
-array: a message written by one container is invisible to the next request.
-Fine for a demo, not for real use.
+**Photo uploads need a Blob store.** Create one at
+https://vercel.com/dashboard/stores and set `BLOB_READ_WRITE_TOKEN`. The browser
+uploads directly to Blob with a short-lived token from `POST /api/upload`, so
+photos never hit the 100 kB JSON body limit. Without the token that route
+returns 503, and since a listing requires at least one photo, sellers cannot
+list anything.
 
 **Verification emails are console-only.** Registration and password reset print
 their links to the function logs rather than sending mail. On Vercel that means
