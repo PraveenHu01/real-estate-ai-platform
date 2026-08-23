@@ -23,19 +23,15 @@ export default function Navbar() {
           
           {/* Brand Logo */}
           <Link to="/" className="flex items-center space-x-3 group">
-            <div className="w-11 h-11 rounded-xl overflow-hidden shadow-lg group-hover:scale-105 transition-transform border border-blue-500/30 bg-blue-600 flex items-center justify-center text-white font-black text-xl">
-              {agency?.logoUrl ? (
-                <img src={agency.logoUrl} alt={agency.agencyName} className="w-full h-full object-cover" />
-              ) : (
-                '🏢'
-              )}
+            <div className="w-11 h-11 rounded-xl overflow-hidden shadow-lg group-hover:scale-105 transition-transform border border-blue-500/30">
+              <img src="/logo.png" alt="InvestAI Logo" className="w-full h-full object-cover" />
             </div>
             <div>
               <span className="text-2xl font-extrabold bg-gradient-to-r from-white via-slate-100 to-blue-400 bg-clip-text text-transparent tracking-tight">
-                {agency?.agencyName || 'InvestAI'}
+                Invest<span className="text-blue-500">AI</span>
               </span>
               <span className="block text-[10px] uppercase font-bold tracking-widest text-slate-400 -mt-1">
-                {agency?.tagline ? agency.tagline.slice(0, 32) : 'Real Estate AI Platform'}
+                Real Estate Platform
               </span>
             </div>
           </Link>

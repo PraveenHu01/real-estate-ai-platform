@@ -12,19 +12,13 @@ export default function Footer() {
           
           <div className="space-y-4 md:col-span-1">
             <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-xl overflow-hidden shadow-lg border border-blue-500/30 bg-blue-600 flex items-center justify-center text-white font-bold text-lg">
-                {agency?.logoUrl ? (
-                  <img src={agency.logoUrl} alt={agency.agencyName} className="w-full h-full object-cover" />
-                ) : (
-                  '🏢'
-                )}
+              <div className="w-10 h-10 rounded-xl overflow-hidden shadow-lg border border-blue-500/30">
+                <img src="/logo.png" alt="InvestAI Logo" className="w-full h-full object-cover" />
               </div>
-              <span className="text-xl font-bold text-white tracking-tight">
-                {agency?.agencyName || 'InvestAI'}
-              </span>
+              <span className="text-xl font-bold text-white tracking-tight">Invest<span className="text-blue-500">AI</span></span>
             </div>
             <p className="text-xs leading-relaxed text-slate-400">
-              {agency?.tagline || 'Next-generation AI-powered real estate investment platform delivering machine learning price predictions, 5-year ROI forecasts, and verified property advisory.'}
+              Next-generation AI-powered real estate investment platform delivering machine learning price predictions, 5-year ROI forecasts, and verified property advisory.
             </p>
             {agency?.licenseNumber && (
               <div className="text-[11px] font-semibold text-blue-400 bg-blue-950/40 border border-blue-900/50 px-2.5 py-1 rounded-md inline-block">
