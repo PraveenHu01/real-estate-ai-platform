@@ -1,13 +1,15 @@
 const crypto = require('crypto');
+const qrcode = require('qrcode');
 
 const users = require('../db/users');
+const { TOTP } = require('../utils/totp');
 const { hashPassword, verifyPassword, validatePassword, checkPolicy } = require('../utils/password');
 const {
   generateTokenPair, verifyRefreshToken, generateSecureToken, expiresAt,
 } = require('../utils/tokens');
 const { logAuthEvent, reqContext, getEventsForUser, getAllEvents } = require('../utils/audit');
 const { ACCESS_COOKIE, REFRESH_COOKIE } = require('../middleware/authMiddleware');
-const { sendVerificationEmail, sendPasswordResetEmail } = require('../services/emailService');
+const { sendVerificationEmail, sendPasswordResetEmail, isEmailConfigured } = require('../services/emailService');
 
 const ACCESS_MAX_AGE = 15 * 60 * 1000;          // 15 minutes
 const REFRESH_MAX_AGE = 7 * 24 * 60 * 60 * 1000; // 7 days
@@ -104,6 +106,7 @@ exports.register = async (req, res) => {
       // Do not reveal that the address is registered.
       return res.status(201).json({
         message: 'Registration received. Check your email to verify your account.',
+        devMode: !isEmailConfigured(),
       });
     }
 
@@ -192,7 +195,7 @@ exports.login = async (req, res) => {
     if (user.mfaEnabled) {
       const mfaTicket = generateSecureToken();
       await users.storeVerificationToken({
-        userId: user.id, token: mfaTicket, purpose: 'reset_password', expiresAt: expiresAt(5 * 60 * 1000),
+        userId: user.id, token: mfaTicket, purpose: 'mfa_login', expiresAt: expiresAt(5 * 60 * 1000),
       });
       return res.json({ mfaRequired: true, mfaTicket, message: 'Enter your authenticator code' });
     }
@@ -222,7 +225,7 @@ exports.verifyMfa = async (req, res) => {
       return res.status(400).json({ message: 'Ticket and code are required' });
     }
 
-    const record = await users.findVerificationToken(mfaTicket, 'reset_password');
+    const record = await users.findVerificationToken(mfaTicket, 'mfa_login');
     if (!record || record.used_at || ms(record.expires_at) < Date.now()) {
       return res.status(401).json({ message: 'Login session expired. Sign in again.' });
     }
