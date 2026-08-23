@@ -23,7 +23,20 @@ export default function AIChatbotWidget() {
       const res = await api.post('/ai/chat', { message: userText });
       setChatLog(prev => [...prev, { sender: 'bot', text: res.data.reply }]);
     } catch (err) {
-      setChatLog(prev => [...prev, { sender: 'bot', text: 'I found 2 top properties matching your criteria in MP Nagar Bhopal and Vijay Nagar Indore!' }]);
+      // This used to answer "I found 2 top properties matching your criteria in
+      // MP Nagar Bhopal and Vijay Nagar Indore!" on ANY failure — a claim about
+      // search results invented in the browser, after no search had run.
+      //
+      // The server sends 503 with an honest `reply` when every AI provider is
+      // down, so prefer that wording; only compose our own if the request never
+      // reached the server (offline, DNS, timeout).
+      const serverReply = err?.response?.data?.reply;
+      setChatLog(prev => [...prev, {
+        sender: 'bot',
+        text: serverReply
+          || 'I could not reach the assistant just now. Please check your connection and try again.',
+        failed: true,
+      }]);
     } finally {
       setLoading(false);
     }

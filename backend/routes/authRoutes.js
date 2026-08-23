@@ -11,6 +11,9 @@ router.post('/mfa/verify', loginLimiter, authController.verifyMfa);
 router.post('/refresh', authController.refresh);
 router.post('/logout', authController.logout);
 router.post('/verify-email', authController.verifyEmail);
+// Same limiter as forgot-password: both take an email address and send mail to
+// it, so both are the same abuse shape (mail-bombing a third party).
+router.post('/resend-verification', forgotPasswordLimiter, authController.resendVerification);
 router.post('/forgot-password', forgotPasswordLimiter, authController.forgotPassword);
 router.post('/reset-password', authController.resetPassword);
 router.post('/password-strength', authController.checkPasswordStrength);

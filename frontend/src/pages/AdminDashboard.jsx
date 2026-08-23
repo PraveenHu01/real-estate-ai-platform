@@ -2,10 +2,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ShieldCheck, Building, AlertCircle, Loader2, RefreshCw, Users,
   PhoneCall, MessageCircle, Settings, CheckCircle2, Sliders, Calendar,
-  UserCheck, Briefcase, Mail, Save, ExternalLink,
+  UserCheck, Briefcase, Mail, Save, ExternalLink, Database,
 } from 'lucide-react';
 import api from '../services/api';
 import { useAgency } from '../context/AgencyContext';
+import BulkPropertyUploader from '../components/BulkPropertyUploader';
 
 const PROPERTY_STATUS_STYLES = {
   Approved: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
@@ -273,6 +274,13 @@ export default function AdminDashboard() {
           active={activeTab === 'branding'}
           onClick={setActiveTab}
           icon={Settings}
+        />
+        <TabButton
+          id="bulk_upload"
+          label="Bulk CSV / Data Ingestion"
+          active={activeTab === 'bulk_upload'}
+          onClick={setActiveTab}
+          icon={Database}
         />
       </div>
 
@@ -697,6 +705,13 @@ export default function AdminDashboard() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* ================= TAB 5: BULK DATA INGESTION ================= */}
+      {activeTab === 'bulk_upload' && (
+        <div className="glass-card p-6 rounded-2xl space-y-6">
+          <BulkPropertyUploader onUploadComplete={() => fetchData()} />
         </div>
       )}
 

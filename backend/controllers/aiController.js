@@ -532,17 +532,27 @@ Rules:
       const response = await axios.post(`${ML_SERVICE_URL}/ai-chat`, { message: userMessage });
       return res.json(response.data);
     } catch (mlErr) {
-      // Final keyword-based fallback
-      const msg = userMessage.toLowerCase();
-      let reply = "I analyzed our real estate database using AI prediction models! ";
-      if (msg.includes('bhopal') || msg.includes('mp nagar')) {
-        reply += "In Bhopal (MP Nagar & Arera Colony), prices are growing at 7.2% CAGR with 44.4% projected 5-Year ROI!";
-      } else if (msg.includes('indore')) {
-        reply += "Indore Vijay Nagar is seeing rapid 7.8% annual appreciation with high demand near the Super Corridor!";
-      } else {
-        reply += "What is your target budget and city preference? I can score properties based on safety, school distance, and ROI projections!";
-      }
-      return res.json({ reply, suggested_actions: ["Filter Budget ₹60 Lakhs", "Show Bhopal Properties", "Calculate EMI"] });
+      // Every provider is down or unconfigured, so say that.
+      //
+      // This used to answer with a keyword-matched canned string prefixed "I
+      // analyzed our real estate database using AI prediction models!", then
+      // assert "Bhopal ... 7.2% CAGR with 44.4% projected 5-Year ROI" or
+      // "Indore Vijay Nagar ... 7.8% annual appreciation". No model had run and
+      // no row had been read — the figures were literals in this file, and the
+      // sentence in front of them claimed otherwise. Presenting invented
+      // investment returns as model output is the one failure mode this
+      // endpoint must not have.
+      //
+      // 503 rather than 200: the client asked for an AI answer and there is
+      // none, so the fetch layer should treat it as a failed call.
+      console.warn('[ai] All providers unavailable (groq/gemini/ml) — returning 503.');
+      return res.status(503).json({
+        reply: 'The AI assistant is temporarily unavailable, so I can\'t answer that right now. '
+             + 'You can still browse and filter every listing, run a price prediction, or work out an EMI from the links below.',
+        provider: 'none',
+        available: false,
+        suggested_actions: ['View Properties', 'Calculate EMI', 'Investment Analysis'],
+      });
     }
   } catch (error) {
     res.status(500).json({ message: error.message });

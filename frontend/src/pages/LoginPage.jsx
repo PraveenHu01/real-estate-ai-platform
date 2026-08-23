@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { Building2, Mail, Lock, Eye, EyeOff, ShieldCheck, AlertCircle, Loader2 } from 'lucide-react';
 import OtpInput from '../components/OtpInput';
+import api from '../services/api';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -10,6 +11,8 @@ export default function LoginPage() {
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState('');
   const [errorCode, setErrorCode] = useState('');
+  const [resending, setResending] = useState(false);
+  const [resent, setResent] = useState('');
 
   // MFA challenge state
   const [mfaTicket, setMfaTicket] = useState(null);
@@ -42,6 +45,25 @@ export default function LoginPage() {
     const res = await verifyMfa(mfaTicket, otp);
     if (res.success) navigate('/');
     else { setError(res.message); setOtp(''); }
+  };
+
+  // Login hard-refuses an unverified account, so without this a lost or
+  // spam-filtered verification mail is a dead end for the user.
+  const handleResendVerification = async () => {
+    setResending(true);
+    setResent('');
+    try {
+      const res = await api.post('/auth/resend-verification', { email });
+      // The endpoint is deliberately non-committal about whether the address
+      // exists, so this message must not claim it was definitely sent.
+      setResent(res.data?.devMode
+        ? 'Mail is not configured on this server yet — ask the administrator to check the logs for your link.'
+        : res.data?.message || 'If that address needs verifying, a new link has been sent.');
+    } catch {
+      setResent('Could not request a new link. Please try again shortly.');
+    } finally {
+      setResending(false);
+    }
   };
 
   const handleDemoFill = (type) => {
@@ -117,9 +139,24 @@ export default function LoginPage() {
               <span>{error}</span>
             </div>
             {errorCode === 'EMAIL_UNVERIFIED' && (
-              <p className="text-[11px] text-slate-400 pl-6">
-                Check the backend console for your verification link.
-              </p>
+              /* This used to read "Check the backend console for your
+                 verification link" — a developer instruction shown to real
+                 users, who have no console. */
+              <div className="pl-6 space-y-1.5">
+                {resent ? (
+                  <p className="text-[11px] text-emerald-300">{resent}</p>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleResendVerification}
+                    disabled={resending || !email}
+                    className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-blue-400 hover:text-blue-300 disabled:opacity-50 disabled:cursor-not-allowed underline"
+                  >
+                    {resending && <Loader2 className="w-3 h-3 animate-spin" />}
+                    {resending ? 'Sending...' : 'Resend verification email'}
+                  </button>
+                )}
+              </div>
             )}
           </div>
         )}

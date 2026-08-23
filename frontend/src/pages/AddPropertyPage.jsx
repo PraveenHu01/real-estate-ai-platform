@@ -6,10 +6,11 @@ import {
   PlusCircle, Upload, MapPin, Home, DollarSign, Maximize2,
   Bed, Bath, Calendar, Car, Layers, CheckCircle2, Sparkles,
   Trash2, Image as ImageIcon, Phone, Mail, User,
-  TrendingUp, ArrowRight, Eye, FileText, AlertCircle, Loader2
+  TrendingUp, ArrowRight, Eye, FileText, AlertCircle, Loader2, Database
 } from 'lucide-react';
 import api from '../services/api';
 import LocalitySuggest from '../components/LocalitySuggest';
+import BulkPropertyUploader from '../components/BulkPropertyUploader';
 
 const CITY_COORDS = {
   Bhopal: { lat: 23.2333, lng: 77.4343, growth: 0.082 },
@@ -87,6 +88,7 @@ export default function AddPropertyPage() {
   const [submittedProperty, setSubmittedProperty] = useState(null);
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(0);
+  const [entryMode, setEntryMode] = useState('single'); // 'single' | 'bulk'
 
   const [form, setForm] = useState({
     title: '',
@@ -416,6 +418,38 @@ export default function AddPropertyPage() {
         </div>
       </div>
 
+      {/* Mode Switcher: Single vs Bulk Upload */}
+      <div className="flex border-b border-slate-800 space-x-3 pb-2">
+        <button
+          type="button"
+          onClick={() => setEntryMode('single')}
+          className={`px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition ${
+            entryMode === 'single'
+              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
+              : 'text-slate-400 hover:text-white hover:bg-slate-900'
+          }`}
+        >
+          <Home className="w-4 h-4" />
+          <span>Single Property Form</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setEntryMode('bulk')}
+          className={`px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition ${
+            entryMode === 'bulk'
+              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
+              : 'text-slate-400 hover:text-white hover:bg-slate-900'
+          }`}
+        >
+          <Database className="w-4 h-4" />
+          <span>Bulk Spreadsheet / CSV Upload</span>
+        </button>
+      </div>
+
+      {entryMode === 'bulk' ? (
+        <BulkPropertyUploader onUploadComplete={() => navigate('/properties')} />
+      ) : (
       <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
         {/* Left 2 Columns: Main Form */}
@@ -986,6 +1020,7 @@ export default function AddPropertyPage() {
         </div>
 
       </form>
+      )}
 
     </div>
   );

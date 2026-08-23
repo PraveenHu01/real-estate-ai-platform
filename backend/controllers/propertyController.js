@@ -244,6 +244,108 @@ exports.mergeWishlist = async (req, res) => {
   }
 };
 
+// ----------------------------------------------------------- bulk data upload
+
+exports.bulkUploadProperties = async (req, res) => {
+  try {
+    const rawList = Array.isArray(req.body) ? req.body : (req.body?.properties || []);
+    if (!Array.isArray(rawList) || rawList.length === 0) {
+      return res.status(400).json({ message: 'Please provide an array of property records to import.' });
+    }
+
+    const batch = rawList.slice(0, 500);
+    const results = [];
+    const errors = [];
+
+    const isPrivileged = req.user.role === 'Admin' || req.user.role === 'Agent';
+    const defaultStatus = isPrivileged ? 'Approved' : 'Pending';
+
+    for (let i = 0; i < batch.length; i++) {
+      const item = batch[i];
+      try {
+        const title = String(item.title || item.Title || `Property in ${item.location || item.city || 'Prime Location'}`).trim();
+        const city = String(item.city || item.City || 'Bhopal').trim();
+        const location = String(item.location || item.Location || item.locality || 'City Center').trim();
+        const price_lakhs = Number(item.price_lakhs || item.price || item.Price || 50);
+        const area_sqft = Number(item.area_sqft || item.area || item.Area || 1000);
+        const bedrooms = Math.max(1, parseInt(item.bedrooms || item.bhk || item.BHK || item.Bedrooms || 2, 10));
+        const bathrooms = Math.max(1, parseInt(item.bathrooms || item.baths || item.Bathrooms || 2, 10));
+        const age_years = Math.max(0, parseInt(item.age_years || item.age || 0, 10));
+        const furnished = ['Unfurnished', 'Semi-Furnished', 'Fully-Furnished'].includes(item.furnished)
+          ? item.furnished
+          : 'Semi-Furnished';
+
+        if (!title || isNaN(price_lakhs) || price_lakhs <= 0) {
+          errors.push({ row: i + 1, error: 'Invalid title or price' });
+          continue;
+        }
+
+        const forecast = investmentForecast({
+          current_price_lakhs: price_lakhs,
+          city,
+          age_years,
+        });
+
+        const propertyData = {
+          title,
+          description: item.description || `Premium ${bedrooms} BHK property located in ${location}, ${city}. Features ${area_sqft} sq.ft area with ${furnished} interior.`,
+          city,
+          location,
+          address: item.address || `${location}, ${city}`,
+          price_lakhs,
+          area_sqft,
+          bedrooms,
+          bathrooms,
+          age_years,
+          parking: Number(item.parking || 1),
+          floor: Number(item.floor || 1),
+          total_floors: Number(item.total_floors || 4),
+          furnished,
+          images: Array.isArray(item.images) ? item.images : (item.image_url ? [item.image_url] : []),
+          amenities: Array.isArray(item.amenities) ? item.amenities : ['Power Backup', '24/7 Security', 'Parking', 'Gated Community'],
+          predicted_price_5y: forecast.predicted_price_5y,
+          roi_5y_pct: forecast.expected_roi_5y_pct,
+          ai_rating: forecast.ai_rating,
+          crime_score: cityProfile(city).crime,
+          status: item.status || defaultStatus,
+          seller: {
+            name: item.seller_name || item.owner_name || req.user.name || 'Verified Owner',
+            phone: item.seller_phone || item.contact_phone || '',
+            email: item.seller_email || '',
+          },
+        };
+
+        const saved = await props.insertProperty(propertyData, req.user.id);
+        results.push(saved);
+      } catch (rowErr) {
+        errors.push({ row: i + 1, error: rowErr.message });
+      }
+    }
+
+    res.status(201).json({
+      success: true,
+      message: `Successfully imported ${results.length} properties into the database.`,
+      importedCount: results.length,
+      failedCount: errors.length,
+      errors: errors.slice(0, 20),
+    });
+  } catch (error) {
+    console.error('[bulkUploadProperties]', error);
+    res.status(500).json({ message: 'Failed to process bulk upload batch.' });
+  }
+};
+
+exports.getCsvTemplate = (req, res) => {
+  const csvHeaders = 'title,city,location,price_lakhs,area_sqft,bedrooms,bathrooms,age_years,furnished,seller_name,seller_phone\n' +
+    'Luxury 3 BHK Apartment in Arera Colony,Bhopal,Arera Colony,85.5,1650,3,3,2,Fully-Furnished,Rajesh Sharma,+919876543210\n' +
+    'Modern 2 BHK Flat in Vijay Nagar,Indore,Vijay Nagar,62.0,1200,2,2,0,Semi-Furnished,Sunita Verma,+919876543211\n' +
+    'Spacious 4 BHK Villa in Whitefield,Bengaluru,Whitefield,240.0,3200,4,4,1,Semi-Furnished,Amit Patel,+919876543212';
+
+  res.setHeader('Content-Type', 'text/csv');
+  res.setHeader('Content-Disposition', 'attachment; filename="properties_bulk_template.csv"');
+  res.status(200).send(csvHeaders);
+};
+
 // --------------------------------------------------------------- self-check
 // node controllers/propertyController.js  — validation only, no DB needed.
 if (require.main === module) {

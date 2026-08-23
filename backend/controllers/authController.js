@@ -360,8 +360,43 @@ exports.verifyEmail = async (req, res) => {
   }
 };
 
-// --------------------------------------------------------- password reset
+// ------------------------------------------------- resend verification mail
 
+// Login refuses an unverified account (see `login` above), so a verification
+// mail that is lost, expired or spam-filtered left the account permanently
+// unusable — there was no way to ask for another one, and no admin route to fix
+// it either. Same non-enumeration contract as forgotPassword: always 200 with
+// one generic message, whether or not the address exists.
+exports.resendVerification = async (req, res) => {
+  const ctx = reqContext(req);
+  const generic = { message: 'If that address needs verifying, a new link has been sent.' };
+  try {
+    const { email } = req.body || {};
+    if (!email) return res.json(generic);
+
+    const row = await users.findByEmail(email);
+    // Already-verified accounts are a no-op: re-sending would let anyone farm
+    // mail to an address they do not own, and there is nothing to verify.
+    if (!row || row.email_verified) return res.json(generic);
+
+    const user = users.toUser(row);
+    const token = generateSecureToken();
+    await users.storeVerificationToken({
+      userId: user.id, token, purpose: 'verify_email', expiresAt: expiresAt(VERIFY_TOKEN_TTL),
+    });
+
+    const emailResult = await sendVerificationEmail({ email: user.email, name: user.name, token });
+
+    await logAuthEvent({ userId: user.id, eventType: 'verification_resent', ...ctx, success: true });
+    res.json({ ...generic, devMode: emailResult.devMode });
+  } catch (error) {
+    console.error('[resendVerification]', error);
+    // Still generic — a 500 here would confirm the address exists.
+    res.json({ ...generic, devMode: !isEmailConfigured() });
+  }
+};
+
+// --------------------------------------------------------- password reset
 exports.forgotPassword = async (req, res) => {
   const ctx = reqContext(req);
   try {
@@ -378,7 +413,11 @@ exports.forgotPassword = async (req, res) => {
       userId: row.id, token, purpose: 'reset_password', expiresAt: expiresAt(RESET_TOKEN_TTL),
     });
 
-    const emailResult = await sendPasswordResetEmail({ email: row.email, token });
+    // findByEmail returns the raw row, whose address lives in email_enc — there
+    // is no `email` column. Passing row.email sent `to: undefined`, which made
+    // nodemailer throw and drop into the dev-mode console fallback, so reset
+    // mail was undeliverable even with SMTP fully configured. toUser decrypts.
+    const emailResult = await sendPasswordResetEmail({ email: users.toUser(row).email, token });
 
     await logAuthEvent({ userId: row.id, eventType: 'password_reset_requested', ...ctx, success: true });
     res.json({ ...generic, devMode: emailResult.devMode });
