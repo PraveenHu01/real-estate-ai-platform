@@ -180,7 +180,11 @@ export default function BulkPropertyUploader({ onUploadComplete }) {
       for (let i = 0; i < parsedRows.length; i += batchSize) {
         const slice = parsedRows.slice(i, i + batchSize);
         const res = await api.post('/properties/bulk-upload', { properties: slice });
-        totalImported += res.data?.importedCount || slice.length;
+        // `importedCount || slice.length` reported every row as imported when
+        // the server imported none, because 0 is falsy. Trust the server's
+        // count, including zero.
+        const imported = res.data?.importedCount;
+        totalImported += Number.isFinite(imported) ? imported : 0;
         totalFailed += res.data?.failedCount || 0;
         setProgress(Math.round(((i + slice.length) / parsedRows.length) * 100));
       }

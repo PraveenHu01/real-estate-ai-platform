@@ -1,10 +1,18 @@
 # Render blueprint for the Express API. Deploy with: New > Blueprint, pointed at this repo.
 #
-# `plan: starter` is deliberate, not an upsell. Render's free tier has no
-# persistent disk, so backend/db/realestate_auth.db — every user, password hash
-# and MFA secret — is wiped on each deploy and each spin-down after 15 minutes
-# of inactivity. If you want a free deployment, migrate auth off SQLite to a
-# hosted Postgres (Neon/Supabase) instead of dropping to `plan: free`.
+# OPTIONAL. The primary target is Vercel (see DEPLOYMENT.md and vercel.json) —
+# this file exists for hosting the API as a long-running Node process instead,
+# which is what you want if you need Socket.IO back or want to avoid cold starts.
+#
+# This used to provision a 1 GB persistent disk and set SQLITE_PATH, from when
+# auth lived in backend/db/realestate_auth.db. Auth moved to Postgres in
+# c047c0c; the disk and SQLITE_PATH are gone because nothing reads them, and the
+# blueprint declared none of the variables the app actually needs to boot —
+# no DATABASE_URL, no auth secrets — so a deploy from it failed at first request.
+#
+# `plan: starter` is deliberate: Render's free tier spins down after 15 minutes,
+# and a cold Postgres connect on top of that makes first-request latency poor.
+# The database itself is external (Neon/Supabase), so no disk is needed here.
 
 services:
   - type: web
@@ -16,45 +24,21 @@ services:
     startCommand: node server.js
     healthCheckPath: /api/health
 
-    disk:
-      name: auth-data
-      mountPath: /var/data
-      sizeGB: 1
-
     envVars:
-      # node:sqlite is only available on recent Node. Pin it — do not inherit
-      # whatever default the platform happens to ship.
+      # Must match package.json engines and .vercel/project.json nodeVersion.
       - key: NODE_VERSION
         value: "24"
       - key: NODE_ENV
         value: production
 
-      # Points SQLite at the mounted disk above rather than the ephemeral
-      # container filesystem.
-      - key: SQLITE_PATH
-        value: /var/data/realestate_auth.db
-
-      # Your deployed frontend. Comma-separated if you have more than one.
-      - key: CLIENT_ORIGIN
+      # --- Required: the app throws at startup without these ---------------
+      # Pooled Postgres connection string (the host containing '-pooler').
+      - key: DATABASE_URL
         sync: false
-      - key: APP_URL
-        sync: false
-
-      # Leave unset unless you want deploy previews to reach this API. Must be
-      # an anchored regex pinned to your project slug — see server.js.
-      - key: PREVIEW_ORIGIN_REGEX
-        sync: false
-
-      # 'lax' when the frontend proxies /api through its own domain (the
-      # netlify.toml / vercel.json rewrites do this). 'none' only if the browser
-      # calls this host directly from a different domain.
-      - key: COOKIE_SAMESITE
-        value: lax
-
-      # Set these in the Render dashboard. Generate with:
-      #   node utils/genKeys.js --print
-      # Rotating them logs every user out; rotating ENCRYPTION_KEY or
-      # EMAIL_HMAC_KEY permanently orphans existing rows. Set once, then leave.
+      # Generate all four with: node utils/genKeys.js --print
+      # Rotating JWT_* logs everyone out. Rotating ENCRYPTION_KEY or
+      # EMAIL_HMAC_KEY permanently orphans existing rows — encrypted emails
+      # become undecryptable and email lookup stops matching. Set once.
       - key: JWT_ACCESS_SECRET
         sync: false
       - key: JWT_REFRESH_SECRET
@@ -64,13 +48,53 @@ services:
       - key: EMAIL_HMAC_KEY
         sync: false
 
-      - key: GEMINI_API_KEY
+      # --- Required for the core flows to work at all ----------------------
+      # Without SMTP, login is impossible: it refuses unverified accounts and
+      # the verification link only reaches the server log.
+      - key: SMTP_HOST
         sync: false
-      - key: GEMINI_MODEL
-        value: gemini-3.6-flash
-      # Vercel Blob store for listing photos and documents. Without it,
-      # POST /api/upload returns 503 and no listing can be created.
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      # Builds the links inside those emails. Must be the public frontend URL.
+      - key: APP_URL
+        sync: false
+
+      # Listing photos. Without it POST /api/upload returns 503 and, since a
+      # listing requires at least one photo, no property can be created.
       - key: BLOB_READ_WRITE_TOKEN
         sync: false
+
+      # --- Origins ----------------------------------------------------------
+      # Your deployed frontend. Comma-separated if more than one.
+      - key: CLIENT_ORIGIN
+        sync: false
+      # Leave unset unless you want deploy previews to reach this API. Must be
+      # an anchored regex pinned to your project slug — see app.js.
+      - key: PREVIEW_ORIGIN_REGEX
+        sync: false
+      # 'lax' when the frontend proxies /api through its own domain (the
+      # vercel.json rewrite does this). 'none' only if the browser calls this
+      # host directly from a different domain.
+      - key: COOKIE_SAMESITE
+        value: lax
+
+      # --- AI providers -----------------------------------------------------
+      # Groq is primary and does tool calling against the live catalogue.
+      # With neither key set, /api/ai/chat answers 503 for every visitor.
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile
+      - key: GEMINI_API_KEY
+        sync: false
+
+      # Python valuation service, if deployed separately. Blank = JS formula
+      # fallbacks in utils/cityProfiles.js.
       - key: ML_SERVICE_URL
         sync: false

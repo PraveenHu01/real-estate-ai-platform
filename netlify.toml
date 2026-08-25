@@ -1,6 +1,14 @@
-# Netlify builds only the SPA. The Express backend runs elsewhere (see render.yaml)
-# because it needs a persistent filesystem for SQLite and long-lived Socket.IO
-# connections — neither of which serverless functions provide.
+# UNUSED BY DEFAULT. The primary deploy target is Vercel — see vercel.json and
+# DEPLOYMENT.md, which serve the SPA and the Express API from one domain.
+#
+# Keep this file only if you actually deploy the frontend to Netlify. If you do,
+# you MUST replace the backend host on the redirect below: it was left as the
+# literal string "YOUR-BACKEND.onrender.com", so every /api/* call 404s at a
+# domain that does not exist, and the failure looks like a broken API rather
+# than an unconfigured proxy.
+#
+# Netlify builds only the SPA. The Express backend runs elsewhere (see
+# render.yaml) because a long-running process avoids cold starts.
 
 [build]
   base = "frontend"
@@ -8,15 +16,17 @@
   publish = "dist"          # relative to `base`
 
 [build.environment]
-  NODE_VERSION = "22"
+  # Match package.json engines and .vercel/project.json nodeVersion.
+  NODE_VERSION = "24"
 
 # Proxy the API through the Netlify domain so the browser sees same-origin
 # requests. This is what lets the auth cookies stay SameSite=Lax instead of
 # needing SameSite=None, which Safari and Brave increasingly block.
-# Replace the host below with your deployed backend.
+#
+# >>> REPLACE THE HOST BELOW BEFORE DEPLOYING TO NETLIFY. <<<
 [[redirects]]
   from = "/api/*"
-  to = "https://YOUR-BACKEND.onrender.com/api/:splat"
+  to = "https://REPLACE-ME.onrender.com/api/:splat"
   status = 200
   force = true
 

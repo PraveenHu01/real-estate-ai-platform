@@ -96,6 +96,15 @@ export default function Navbar() {
 
             {user ? (
               <div className="flex items-center space-x-2 border-l border-slate-800 pl-3">
+                {/* Reaches the listings the signed-in user has submitted,
+                    including any still awaiting review. */}
+                <Link
+                  to="/my-listings"
+                  title="My listings"
+                  className="px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-blue-400 text-xs font-semibold transition"
+                >
+                  My Listings
+                </Link>
                 <div className="flex items-center space-x-2">
                   <div className="w-9 h-9 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-sm font-bold text-blue-400">
                     {user.name ? user.name[0].toUpperCase() : 'U'}
@@ -150,6 +159,9 @@ export default function Navbar() {
             <Link to="/admin" onClick={() => setMobileOpen(false)} className="block py-2.5 text-sm font-medium text-amber-400">Admin Panel</Link>
           )}
           <Link to="/add-property" onClick={() => setMobileOpen(false)} className="block py-2.5 text-sm font-semibold text-blue-400">+ Post / Sell Property</Link>
+          {user && (
+            <Link to="/my-listings" onClick={() => setMobileOpen(false)} className="block py-2.5 text-sm font-medium text-slate-200">My Listings</Link>
+          )}
           {user ? (
             <button onClick={() => { logout(); setMobileOpen(false); }} className="w-full text-left py-2.5 text-sm font-medium text-red-400">Logout ({user.name})</button>
           ) : (

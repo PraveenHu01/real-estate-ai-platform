@@ -298,6 +298,141 @@ async function updatePropertyAgent(id, agentId) {
   return toProperty(res.rows[0]);
 }
 
+// Columns an owner may change. Everything security-relevant is absent by
+// design: status, is_featured, seller_id, assigned_agent_id and the ai_metrics
+// block are set by the server or by an Admin, never by the listing's owner.
+const OWNER_EDITABLE = {
+  title: 'title',
+  description: 'description',
+  city: 'city',
+  location: 'location',
+  address: 'address',
+  lat: 'lat',
+  lng: 'lng',
+  price_lakhs: 'price_lakhs',
+  area_sqft: 'area_sqft',
+  bedrooms: 'bedrooms',
+  bathrooms: 'bathrooms',
+  age_years: 'age_years',
+  parking: 'parking',
+  floor: 'floor',
+  total_floors: 'total_floors',
+  furnished: 'furnished',
+};
+
+/**
+ * Build the SET list for an owner edit. Pure, like buildWhere, so the
+ * placeholder/param alignment can be asserted without a database — a mismatch
+ * here binds the wrong value to the wrong column.
+ *
+ * Returns the two trailing params (id, sellerId) already appended, so the caller
+ * cannot forget the ownership predicate.
+ */
+function buildOwnerUpdate(id, sellerId, fields = {}, extras = {}) {
+  const sets = [];
+  const params = [];
+
+  for (const [key, column] of Object.entries(OWNER_EDITABLE)) {
+    if (fields[key] === undefined) continue;
+    params.push(fields[key]);
+    sets.push(`${column} = $${params.length}`);
+  }
+
+  // The owner's own contact details, which live in flat columns but arrive
+  // nested under `seller` from the listing schema.
+  for (const [key, column] of Object.entries({ name: 'seller_name', phone: 'seller_phone', email: 'seller_email' })) {
+    if (extras.seller?.[key] === undefined) continue;
+    params.push(extras.seller[key]);
+    sets.push(`${column} = $${params.length}`);
+  }
+
+  for (const key of ['images', 'amenities', 'documents', 'nearby_facilities']) {
+    if (extras[key] === undefined) continue;
+    params.push(JSON.stringify(extras[key]));
+    sets.push(`${key} = $${params.length}::jsonb`);
+  }
+
+  // The projection is one JSONB blob, not four columns — writing the four keys
+  // as if they were columns silently dropped them, leaving the ROI on the card
+  // describing the previous price after an edit. Replaced whole because the
+  // caller recomputes all four together from the same inputs.
+  if (extras.ai_metrics !== undefined) {
+    params.push(JSON.stringify({
+      predicted_price_5y: extras.ai_metrics.predicted_price_5y ?? null,
+      roi_5y_pct: extras.ai_metrics.roi_5y_pct ?? null,
+      ai_rating: extras.ai_metrics.ai_rating ?? null,
+      crime_score: extras.ai_metrics.crime_score ?? null,
+    }));
+    sets.push(`ai_metrics = $${params.length}::jsonb`);
+  }
+
+  if (sets.length === 0) {
+    const e = new Error('No editable fields supplied');
+    e.status = 400;
+    throw e;
+  }
+
+  // An edit invalidates the review that approved the previous version: without
+  // this, an owner could get a modest listing approved and then rewrite its
+  // price and description.
+  params.push('Pending');
+  sets.push(`status = $${params.length}`);
+
+  params.push(Date.now());
+  sets.push(`updated_at = $${params.length}`);
+
+  params.push(id, sellerId);
+  const sql = `UPDATE properties SET ${sets.join(', ')}
+     WHERE id = $${params.length - 1} AND seller_id = $${params.length}
+     RETURNING *`;
+
+  return { sql, params };
+}
+
+/**
+ * Update one listing the caller owns.
+ *
+ * Scoped by seller_id in the WHERE clause rather than checked beforehand: a
+ * separate ownership SELECT would leave a window between check and write, and
+ * would also need its own not-found branch. A non-owner simply matches no row
+ * and gets null, which the controller reports as 404 — so this does not confirm
+ * that someone else's listing id exists.
+ */
+async function updateProperty(id, sellerId, fields = {}, extras = {}) {
+  const { sql, params } = buildOwnerUpdate(id, sellerId, fields, extras);
+  const res = await query(sql, params);
+  return toProperty(res.rows[0]);
+}
+
+/** Delete one listing the caller owns. Same seller_id scoping as updateProperty. */
+async function deleteProperty(id, sellerId) {
+  const res = await query(
+    'DELETE FROM properties WHERE id = $1 AND seller_id = $2 RETURNING id',
+    [id, sellerId]
+  );
+  return res.rows.length > 0;
+}
+
+/**
+ * Owner-driven status change, limited to the two terminal states a seller
+ * legitimately owns: the property sold, or it rented. Approval states stay with
+ * the Admin — otherwise this would be the self-approval hole again.
+ */
+const OWNER_SETTABLE_STATUS = ['Sold', 'Rented'];
+
+async function setOwnStatus(id, sellerId, status) {
+  if (!OWNER_SETTABLE_STATUS.includes(status)) {
+    const e = new Error(`status must be one of: ${OWNER_SETTABLE_STATUS.join(', ')}`);
+    e.status = 400;
+    throw e;
+  }
+  const res = await query(
+    'UPDATE properties SET status = $1, updated_at = $2 WHERE id = $3 AND seller_id = $4 RETURNING *',
+    [status, Date.now(), id, sellerId]
+  );
+  return toProperty(res.rows[0]);
+}
+
 /**
  * The approved catalogue for the AI tool layer, which filters and sorts in JS.
  * Bounded by AI_CATALOGUE_CAP — see the note on that constant.
@@ -460,6 +595,12 @@ module.exports = {
   insertProperty,
   updatePropertyStatus,
   updatePropertyAgent,
+  updateProperty,
+  buildOwnerUpdate,
+  deleteProperty,
+  setOwnStatus,
+  OWNER_EDITABLE,
+  OWNER_SETTABLE_STATUS,
   loadApproved,
   cityCounts,
   localityCounts,
@@ -533,6 +674,70 @@ if (require.main === module) {
   assert.strictEqual(mapped.roi_5y_pct, null, 'absent ROI stays null');
   assert.deepStrictEqual(mapped.seller, { name: 'A', phone: '+91', email: 'a@b.c' }, 'seller contact mapped');
   assert.strictEqual(toProperty(null), null, 'null row maps to null');
+
+  // --- owner edits ---------------------------------------------------------
+  // Every owner update must be scoped to the owner. If this predicate is ever
+  // dropped, any signed-in user can rewrite any listing, so it is asserted
+  // rather than left to review.
+  const upd = buildOwnerUpdate('prop-1', 'seller-9', { title: 'New title', price_lakhs: 72 });
+  assert.ok(/WHERE id = \$\d+ AND seller_id = \$\d+/.test(upd.sql), 'update is scoped by seller_id');
+  assert.strictEqual(upd.params[upd.params.length - 2], 'prop-1', 'id is the second-to-last param');
+  assert.strictEqual(upd.params[upd.params.length - 1], 'seller-9', 'sellerId is the last param');
+
+  // Placeholders must stay in step with the params array.
+  for (let i = 1; i <= upd.params.length; i += 1) {
+    assert.ok(upd.sql.includes(`$${i}`), `update clause references $${i}`);
+  }
+  assert.ok(!upd.sql.includes(`$${upd.params.length + 1}`), 'no placeholder past the params');
+
+  // An edit always returns the listing to review.
+  assert.ok(upd.sql.includes('status = $'), 'update resets status');
+  assert.ok(upd.params.includes('Pending'), 'status is reset to Pending, not left Approved');
+
+  // Fields an owner must not control are ignored even when supplied.
+  const hostile = buildOwnerUpdate('prop-1', 'seller-9', {
+    title: 'ok', status: 'Approved', is_featured: true, seller_id: 'someone-else',
+    assigned_agent_id: 'agent-1', ai_rating: 9.9,
+  });
+  assert.ok(!hostile.sql.includes('is_featured'), 'owner cannot self-feature');
+  assert.ok(!hostile.sql.includes('seller_id ='), 'owner cannot reassign ownership');
+  assert.ok(!hostile.sql.includes('assigned_agent_id'), 'owner cannot assign an agent');
+  assert.ok(!hostile.sql.includes('ai_rating'), 'owner cannot set its own AI rating');
+  assert.strictEqual(hostile.params.filter((p) => p === 'Approved').length, 0,
+    'a supplied status:Approved never reaches the params');
+
+  // JSONB columns are cast, and their values bound as JSON text.
+  const withJson = buildOwnerUpdate('prop-1', 'seller-9', {}, { images: ['https://x/a.jpg'] });
+  assert.ok(withJson.sql.includes('images = $1::jsonb'), 'images cast to jsonb');
+  assert.strictEqual(withJson.params[0], '["https://x/a.jpg"]', 'images bound as JSON text');
+
+  // The projection is one JSONB blob. Passing its four keys as if they were
+  // columns dropped them silently, so a price edit left the old ROI on the card.
+  const withAi = buildOwnerUpdate('prop-1', 'seller-9', { price_lakhs: 90 }, {
+    ai_metrics: { predicted_price_5y: 130, roi_5y_pct: 44.4, ai_rating: 8.1, crime_score: 2 },
+  });
+  assert.ok(withAi.sql.includes('ai_metrics = $'), 'recomputed projection is written');
+  assert.ok(withAi.sql.includes('::jsonb'), 'projection written as jsonb');
+  assert.deepStrictEqual(
+    JSON.parse(withAi.params.find((p) => typeof p === 'string' && p.includes('roi_5y_pct'))),
+    { predicted_price_5y: 130, roi_5y_pct: 44.4, ai_rating: 8.1, crime_score: 2 },
+    'all four projection keys reach the row',
+  );
+  // A price change with no recompute must not silently keep a stale projection
+  // column around — there is no such column, which is the point of this check.
+  assert.ok(!buildOwnerUpdate('p', 's', { price_lakhs: 90 }).sql.includes('roi_5y_pct'),
+    'roi is never written as a bare column');
+
+  // Owner contact details are flat columns fed from the nested seller object.
+  const withSeller = buildOwnerUpdate('prop-1', 'seller-9', {}, { seller: { phone: '+919876543210' } });
+  assert.ok(withSeller.sql.includes('seller_phone = $1'), 'seller.phone maps to seller_phone');
+  assert.strictEqual(withSeller.params[0], '+919876543210', 'phone bound');
+  assert.ok(!withSeller.sql.includes('seller_id'), 'the nested seller cannot touch seller_id');
+
+  // An empty patch is a client error, not an UPDATE with an empty SET list
+  // (which is a syntax error Postgres would reject at run time).
+  assert.throws(() => buildOwnerUpdate('prop-1', 'seller-9', {}, {}), /No editable fields/,
+    'empty patch rejected before it reaches Postgres');
 
   console.log('db/properties.js: all checks passed');
 }

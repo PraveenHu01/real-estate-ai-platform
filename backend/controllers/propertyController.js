@@ -156,6 +156,98 @@ exports.getMyListings = async (req, res) => {
   }
 };
 
+// ------------------------------------------------------------ update / delete
+
+// The edit form's contract. Every field optional — a PATCH may carry one field —
+// but each still bounded by the same rules listingSchema applies on create, so a
+// listing cannot be edited into a state it could not have been created in.
+// `.partial()` reuses those rules rather than restating them; unknown keys
+// (status, isFeatured, seller_id) are stripped exactly as on create.
+const listingUpdateSchema = listingSchema.partial();
+
+exports.updateProperty = async (req, res) => {
+  try {
+    const parsed = listingUpdateSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ message: firstIssue(parsed.error) });
+    }
+    const patch = parsed.data;
+
+    // Recompute the projection whenever an input to it changes, so the ROI on
+    // the card never describes the previous price.
+    const recompute = patch.price_lakhs !== undefined
+      || patch.city !== undefined
+      || patch.age_years !== undefined;
+
+    let ai_metrics;
+    if (recompute) {
+      const current = await props.findPropertyById(req.params.id);
+      if (!current) return res.status(404).json({ message: 'Listing not found' });
+
+      const city = patch.city ?? current.city;
+      const forecast = investmentForecast({
+        current_price_lakhs: patch.price_lakhs ?? current.price_lakhs,
+        city,
+        age_years: patch.age_years ?? current.age_years,
+      });
+      ai_metrics = {
+        predicted_price_5y: forecast.predicted_price_5y,
+        roi_5y_pct: forecast.expected_roi_5y_pct,
+        ai_rating: forecast.ai_rating,
+        crime_score: cityProfile(city).crime,
+      };
+    }
+
+    const updated = await props.updateProperty(
+      req.params.id,
+      req.user.id,
+      patch,
+      {
+        images: patch.images,
+        amenities: patch.amenities,
+        documents: patch.documents,
+        nearby_facilities: patch.nearby_facilities,
+        seller: patch.seller,
+        ai_metrics,
+      },
+    );
+
+    // null means no row matched id AND seller_id. Reported as not-found rather
+    // than forbidden so this does not reveal that someone else's listing exists.
+    if (!updated) return res.status(404).json({ message: 'Listing not found' });
+
+    res.json({
+      message: 'Listing updated. It returns to review before the changes go live.',
+      property: updated,
+    });
+  } catch (error) {
+    if (error.status === 400) return res.status(400).json({ message: error.message });
+    unavailable(res, error, 'listing update failed');
+  }
+};
+
+exports.deleteProperty = async (req, res) => {
+  try {
+    const removed = await props.deleteProperty(req.params.id, req.user.id);
+    if (!removed) return res.status(404).json({ message: 'Listing not found' });
+    res.json({ message: 'Listing deleted.' });
+  } catch (error) {
+    unavailable(res, error, 'listing delete failed');
+  }
+};
+
+/** Owner marks their own listing Sold or Rented. Approval states stay with Admin. */
+exports.setOwnListingStatus = async (req, res) => {
+  try {
+    const updated = await props.setOwnStatus(req.params.id, req.user.id, req.body?.status);
+    if (!updated) return res.status(404).json({ message: 'Listing not found' });
+    res.json({ message: `Listing marked ${updated.status}.`, property: updated });
+  } catch (error) {
+    if (error.status === 400) return res.status(400).json({ message: error.message });
+    unavailable(res, error, 'listing status change failed');
+  }
+};
+
 // ------------------------------------------------------------------- create
 
 exports.createProperty = async (req, res) => {
@@ -246,6 +338,54 @@ exports.mergeWishlist = async (req, res) => {
 
 // ----------------------------------------------------------- bulk data upload
 
+// CSV exports name the same field a dozen ways. Map the aliases onto the
+// canonical keys, then let listingSchema do the actual validation — reusing it
+// is what keeps this path honest: zod strips unknown keys, so `status`,
+// `ai_rating` and `id` cannot arrive from a CSV row even if someone puts them
+// there. Rows are NOT given invented defaults for the fields that identify a
+// property (city, location, price): a row missing those is reported, not turned
+// into a plausible-looking listing nobody entered.
+function normalizeBulkRow(item) {
+  const pick = (...keys) => {
+    for (const k of keys) {
+      const v = item[k];
+      if (v !== undefined && v !== null && String(v).trim() !== '') return v;
+    }
+    return undefined;
+  };
+
+  return {
+    title: pick('title', 'Title'),
+    description: pick('description', 'Description'),
+    city: pick('city', 'City'),
+    location: pick('location', 'Location', 'locality', 'Locality'),
+    address: pick('address', 'Address'),
+    price_lakhs: pick('price_lakhs', 'price', 'Price'),
+    area_sqft: pick('area_sqft', 'area', 'Area'),
+    bedrooms: pick('bedrooms', 'Bedrooms', 'bhk', 'BHK'),
+    bathrooms: pick('bathrooms', 'Bathrooms', 'baths'),
+    age_years: pick('age_years', 'age', 'Age'),
+    parking: pick('parking', 'Parking'),
+    floor: pick('floor', 'Floor'),
+    total_floors: pick('total_floors', 'Total_Floors'),
+    furnished: pick('furnished', 'Furnished'),
+    images: Array.isArray(item.images)
+      ? item.images
+      : (pick('image_url', 'Image_URL') ? [pick('image_url', 'Image_URL')] : undefined),
+    amenities: Array.isArray(item.amenities) ? item.amenities : undefined,
+    seller: {
+      name: pick('seller_name', 'owner_name', 'Seller_Name') || '',
+      phone: pick('seller_phone', 'contact_phone', 'Seller_Phone') || '',
+      email: pick('seller_email', 'Seller_Email') || '',
+    },
+  };
+}
+
+// Matches what express.json({ limit: '100kb' }) in app.js can actually accept.
+// The old cap of 500 could not be reached — a 500-row body 413s before it gets
+// here — so it silently dropped rows 101..500 of anything that did arrive.
+const BULK_MAX_ROWS = 100;
+
 exports.bulkUploadProperties = async (req, res) => {
   try {
     const rawList = Array.isArray(req.body) ? req.body : (req.body?.properties || []);
@@ -253,69 +393,48 @@ exports.bulkUploadProperties = async (req, res) => {
       return res.status(400).json({ message: 'Please provide an array of property records to import.' });
     }
 
-    const batch = rawList.slice(0, 500);
+    const batch = rawList.slice(0, BULK_MAX_ROWS);
+    const truncated = rawList.length - batch.length;
     const results = [];
     const errors = [];
 
+    // Set from the session, never from the payload. `status: item.status ||
+    // defaultStatus` used to let any signed-in user put status: 'Approved' in a
+    // CSV row and publish straight past admin review — the moderation queue that
+    // createProperty enforces with a hardcoded 'Pending' was bypassed entirely
+    // by the bulk path.
     const isPrivileged = req.user.role === 'Admin' || req.user.role === 'Agent';
-    const defaultStatus = isPrivileged ? 'Approved' : 'Pending';
+    const status = isPrivileged ? 'Approved' : 'Pending';
 
     for (let i = 0; i < batch.length; i++) {
-      const item = batch[i];
       try {
-        const title = String(item.title || item.Title || `Property in ${item.location || item.city || 'Prime Location'}`).trim();
-        const city = String(item.city || item.City || 'Bhopal').trim();
-        const location = String(item.location || item.Location || item.locality || 'City Center').trim();
-        const price_lakhs = Number(item.price_lakhs || item.price || item.Price || 50);
-        const area_sqft = Number(item.area_sqft || item.area || item.Area || 1000);
-        const bedrooms = Math.max(1, parseInt(item.bedrooms || item.bhk || item.BHK || item.Bedrooms || 2, 10));
-        const bathrooms = Math.max(1, parseInt(item.bathrooms || item.baths || item.Bathrooms || 2, 10));
-        const age_years = Math.max(0, parseInt(item.age_years || item.age || 0, 10));
-        const furnished = ['Unfurnished', 'Semi-Furnished', 'Fully-Furnished'].includes(item.furnished)
-          ? item.furnished
-          : 'Semi-Furnished';
-
-        if (!title || isNaN(price_lakhs) || price_lakhs <= 0) {
-          errors.push({ row: i + 1, error: 'Invalid title or price' });
+        const parsed = listingSchema.safeParse(normalizeBulkRow(batch[i]));
+        if (!parsed.success) {
+          errors.push({ row: i + 1, error: firstIssue(parsed.error) });
           continue;
         }
+        const listing = parsed.data;
 
         const forecast = investmentForecast({
-          current_price_lakhs: price_lakhs,
-          city,
-          age_years,
+          current_price_lakhs: listing.price_lakhs,
+          city: listing.city,
+          age_years: listing.age_years,
         });
 
-        const propertyData = {
-          title,
-          description: item.description || `Premium ${bedrooms} BHK property located in ${location}, ${city}. Features ${area_sqft} sq.ft area with ${furnished} interior.`,
-          city,
-          location,
-          address: item.address || `${location}, ${city}`,
-          price_lakhs,
-          area_sqft,
-          bedrooms,
-          bathrooms,
-          age_years,
-          parking: Number(item.parking || 1),
-          floor: Number(item.floor || 1),
-          total_floors: Number(item.total_floors || 4),
-          furnished,
-          images: Array.isArray(item.images) ? item.images : (item.image_url ? [item.image_url] : []),
-          amenities: Array.isArray(item.amenities) ? item.amenities : ['Power Backup', '24/7 Security', 'Parking', 'Gated Community'],
+        const saved = await props.insertProperty({
+          ...listing,
+          description: listing.description
+            || `${listing.bedrooms} BHK property in ${listing.location}, ${listing.city}. `
+             + `${listing.area_sqft} sq.ft, ${listing.furnished}.`,
+          address: listing.address || `${listing.location}, ${listing.city}`,
           predicted_price_5y: forecast.predicted_price_5y,
           roi_5y_pct: forecast.expected_roi_5y_pct,
           ai_rating: forecast.ai_rating,
-          crime_score: cityProfile(city).crime,
-          status: item.status || defaultStatus,
-          seller: {
-            name: item.seller_name || item.owner_name || req.user.name || 'Verified Owner',
-            phone: item.seller_phone || item.contact_phone || '',
-            email: item.seller_email || '',
-          },
-        };
+          crime_score: cityProfile(listing.city).crime,
+          status,
+          isFeatured: false,
+        }, req.user.id);
 
-        const saved = await props.insertProperty(propertyData, req.user.id);
         results.push(saved);
       } catch (rowErr) {
         errors.push({ row: i + 1, error: rowErr.message });
@@ -324,9 +443,12 @@ exports.bulkUploadProperties = async (req, res) => {
 
     res.status(201).json({
       success: true,
-      message: `Successfully imported ${results.length} properties into the database.`,
+      message: `Imported ${results.length} of ${batch.length} rows.`
+        + (truncated > 0 ? ` ${truncated} further rows were not processed — send at most ${BULK_MAX_ROWS} per request.` : ''),
       importedCount: results.length,
       failedCount: errors.length,
+      // Reported rather than dropped in silence, so the caller can resend them.
+      skippedCount: truncated,
       errors: errors.slice(0, 20),
     });
   } catch (error) {
@@ -411,6 +533,43 @@ if (require.main === module) {
   // A message a form can render, not a zod dump.
   const err = listingSchema.safeParse({ ...valid, price_lakhs: '-1' }).error;
   assert.ok(/^price_lakhs: /.test(firstIssue(err)), `names the field: ${firstIssue(err)}`);
+
+  // --- bulk import ---------------------------------------------------------
+  // The alias mapping must reach the same schema, or the bulk path becomes a
+  // second, unvalidated way into the properties table.
+  const csvRow = {
+    Title: 'Luxury 3 BHK Apartment in Arera Colony',
+    City: 'Bhopal',
+    Locality: 'Arera Colony',
+    Price: '85.5',
+    Area: '1650',
+    BHK: '3',
+    Seller_Name: 'Rajesh Sharma',
+  };
+  const bulk = listingSchema.safeParse(normalizeBulkRow(csvRow));
+  assert.ok(bulk.success, `CSV aliases map onto the schema: ${bulk.success ? '' : firstIssue(bulk.error)}`);
+  assert.strictEqual(bulk.data.price_lakhs, 85.5, 'Price alias coerced');
+  assert.strictEqual(bulk.data.location, 'Arera Colony', 'Locality alias mapped');
+  assert.strictEqual(bulk.data.bedrooms, 3, 'BHK alias mapped');
+  assert.strictEqual(bulk.data.seller.name, 'Rajesh Sharma', 'Seller_Name alias mapped');
+
+  // The whole point of routing bulk rows through listingSchema: a CSV that
+  // carries its own status cannot publish itself past admin review.
+  assert.strictEqual(
+    listingSchema.parse(normalizeBulkRow({ ...csvRow, status: 'Approved' })).status,
+    undefined,
+    'a bulk row cannot self-approve',
+  );
+
+  // A row missing what identifies a property is an error, not a listing
+  // invented from defaults (this used to become "Property in Prime Location"
+  // in Bhopal at 50 lakhs).
+  for (const missing of ['City', 'Locality', 'Price', 'Area']) {
+    const row = { ...csvRow };
+    delete row[missing];
+    assert.strictEqual(listingSchema.safeParse(normalizeBulkRow(row)).success, false,
+      `a row with no ${missing} is rejected, not defaulted`);
+  }
 
   console.log('propertyController.js: all checks passed');
 }

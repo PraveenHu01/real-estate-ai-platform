@@ -21,9 +21,11 @@ jobs:
 
       # Must match .vercel/project.json nodeVersion and package.json engines.
       # A mismatch is how native deps (@node-rs/argon2) pass here and fail there.
+      # All three were drifting: Vercel runs 24.x while this pinned 22, so the
+      # runtime CI validated was not the runtime that served traffic.
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
 
       - name: Install (same command Vercel runs)
         run: npm run install:all
@@ -52,7 +54,7 @@ jobs:
             const shortSha = sha.slice(0, 7);
             const ok = '${{ job.status }}' === 'success';
             const body = ok
-              ? `✅ **Verification passed** on Node 22 (Linux) — matches Vercel.\n\nCommit \`${shortSha}\` should deploy cleanly.`
+              ? `✅ **Verification passed** on Node 24 (Linux) — matches Vercel.\n\nCommit \`${shortSha}\` should deploy cleanly.`
               : `❌ **Verification failed** — Vercel will fail too, and your production URL will keep serving the last good deploy.\n\nCommit \`${shortSha}\`. See the job log above.`;
             try {
               await github.rest.issues.createComment({

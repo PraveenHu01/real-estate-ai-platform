@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Monorepo root. Exists so Vercel has a single, predictable place to run install and build from — without it, framework detection finds nothing at the deploy root and the frontend never gets its dependencies. The dependencies below mirror backend/package.json so the serverless function still resolves them if only the root install runs; keep the two lists in step.",
   "engines": {
-    "node": "22.x"
+    "node": "24.x"
   },
   "scripts": {
     "dev": "cd frontend && npm run dev",

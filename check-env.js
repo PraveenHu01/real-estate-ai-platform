@@ -70,12 +70,26 @@ const SERVER_REQUIRED = [
   ['JWT_REFRESH_SECRET', 'Signs refresh tokens.'],
   ['ENCRYPTION_KEY', 'Encrypts MFA secrets at rest.'],
   ['EMAIL_HMAC_KEY', 'Blind-indexes emails for lookup.'],
+  // These three were absent from this audit even though DEPLOYMENT.md lists the
+  // first two as required — which is how the deploy shipped with none of them
+  // set. Each one silently disables a whole user-facing flow rather than
+  // erroring loudly, so nothing surfaced the gap.
+  ['BLOB_READ_WRITE_TOKEN', 'Listing photos. Without it POST /api/upload returns 503, and a listing requires at least one photo — so NOBODY can list a property.'],
+  ['SMTP_USER', 'Verification and reset mail. Without SMTP, login is impossible: it refuses unverified accounts and the link only reaches the server log.'],
+  ['SMTP_PASS', 'Password/API key for the SMTP user above.'],
 ];
 const SERVER_OPTIONAL = [
-  ['GEMINI_API_KEY', 'AI chat/recommendations degrade without it.'],
+  ['GROQ_API_KEY', 'Primary AI provider with live-catalogue tool calling. Unset, /api/ai/chat returns 503 "unavailable".'],
+  ['GEMINI_API_KEY', 'AI fallback. Must be a Google AI Studio key (starts "AIza").'],
+  ['SMTP_HOST', 'Needed unless SMTP_SERVICE is set instead (e.g. SMTP_SERVICE=gmail).'],
+  ['SMTP_FROM', 'From address on outgoing mail; falls back to SMTP_USER.'],
+  ['APP_URL', 'Base URL for links inside verification and reset emails. Wrong value = dead links in real mail.'],
   ['ML_SERVICE_URL', 'Python valuation service; falls back to the in-Node model.'],
   ['CORS_ORIGIN', 'Only needed if the frontend is on a different host.'],
   ['COOKIE_SAMESITE', 'Set to "none" ONLY for cross-site frontends.'],
+  ['RAZORPAY_KEY_ID', 'Payments. Unset, the orders/payments routes stay disabled.'],
+  ['RAZORPAY_KEY_SECRET', 'Payments: server-side secret.'],
+  ['RAZORPAY_WEBHOOK_SECRET', 'Payments: verifies the webhook signature. Without it a forged payment could be accepted.'],
 ];
 
 const frontEnv = { ...parseEnv(path.join(ROOT, 'frontend/.env')), ...parseEnv(path.join(ROOT, 'frontend/.env.local')) };
@@ -117,6 +131,31 @@ for (const [k, why] of SERVER_REQUIRED) {
 }
 for (const [k, why] of SERVER_OPTIONAL) {
   if (!backEnv[k]) console.log(`   ${C.d}${k.padEnd(20)} unset (optional) — ${why}${C.x}`);
+}
+
+// Repo-specific traps. A malformed key is worse than an absent one: the code
+// treats "set" as "usable", tries it, fails at request time, and falls through
+// to a degraded path — so it looks configured and behaves as if it is not.
+if (backEnv.GEMINI_API_KEY && !/^AIza[0-9A-Za-z_-]{30,}$/.test(backEnv.GEMINI_API_KEY)) {
+  bad('GEMINI_API_KEY is set but is not a Google AI Studio key',
+    'Real keys start "AIza". Get one at https://aistudio.google.com/apikey — every generateContent call 400s with the current value.');
+}
+if (backEnv.GEMINI_MODEL && !/^gemini-[0-9]/.test(backEnv.GEMINI_MODEL)) {
+  bad(`GEMINI_MODEL="${backEnv.GEMINI_MODEL}" is not a published model id`,
+    'e.g. gemini-2.0-flash or gemini-1.5-flash. An unknown id 404s on every attempt.');
+}
+if (!backEnv.GROQ_API_KEY && !backEnv.GEMINI_API_KEY) {
+  bad('No AI provider configured (GROQ_API_KEY and GEMINI_API_KEY both unset)',
+    'POST /api/ai/chat will answer 503 "temporarily unavailable" for every visitor. Groq is the primary path and has a free tier: https://console.groq.com/keys');
+}
+// Both SMTP shapes need USER+PASS; they differ only in service vs host.
+if ((backEnv.SMTP_USER || backEnv.SMTP_PASS) && !backEnv.SMTP_SERVICE && !backEnv.SMTP_HOST) {
+  bad('SMTP credentials set but neither SMTP_SERVICE nor SMTP_HOST is',
+    'emailService.isEmailConfigured() needs one of them, so mail stays in console-only dev mode.');
+}
+if (backEnv.APP_URL && /localhost/.test(backEnv.APP_URL) && backEnv.NODE_ENV === 'production') {
+  bad('APP_URL points at localhost in production',
+    'Verification and reset links are built from it — real users would receive links to their own machine.');
 }
 
 head('Secret hygiene');

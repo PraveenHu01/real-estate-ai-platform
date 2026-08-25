@@ -104,8 +104,32 @@ const uploadLimiter = rateLimit({
   },
 });
 
+// Bulk import writes up to BULK_MAX_ROWS listings per call and is open to any
+// authenticated user (POST /api/properties/bulk-upload sits behind
+// authMiddleware only, with no role check). Unthrottled, one account can insert
+// rows until the database fills — the cheapest way to make the public catalogue
+// unusable. Keyed by user id; there is no guest bucket because the route
+// requires a session. 20 x 100 rows an hour is far above any real import and
+// far below a flood.
+const BULK_MAX_PER_HOUR = 20;
+
+const bulkUploadLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,  // 1 hour
+  max: BULK_MAX_PER_HOUR,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => (req.user?.id ? `user:${req.user.id}` : `ip:${ipKey(req)}`),
+  handler: (req, res) => {
+    res.status(429).json({
+      message: 'Bulk import limit reached. Please try again later.',
+      code: 'RATE_LIMIT',
+    });
+  },
+});
+
 module.exports = {
   loginLimiter, registerLimiter, forgotPasswordLimiter,
   aiLimiter, AI_MAX_PER_HOUR,
   uploadLimiter, UPLOAD_MAX_PER_HOUR,
+  bulkUploadLimiter, BULK_MAX_PER_HOUR,
 };
