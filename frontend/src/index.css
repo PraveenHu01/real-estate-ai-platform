@@ -43,6 +43,12 @@
     --text-muted: #a1a1aa;
   }
 
+  /* Prevent any horizontal scrollbar from floating buttons or
+     wide content that accidentally poke past the viewport. */
+  html, body {
+    overflow-x: hidden;
+  }
+
   body {
     font-family: 'Inter', sans-serif;
     background-color: var(--bg-main);

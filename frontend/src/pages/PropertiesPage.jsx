@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import PropertyCard from '../components/PropertyCard';
-import { Search, Building, AlertCircle, Loader2 } from 'lucide-react';
+import PropertyMapSearch from '../components/PropertyMapSearch';
+// Map is aliased: the bare lucide name shadows the global Map constructor.
+import { Search, Building, AlertCircle, Loader2, LayoutGrid, Map as MapIcon } from 'lucide-react';
 import api from '../services/api';
 
 export default function PropertiesPage() {
@@ -14,6 +16,9 @@ export default function PropertiesPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [cities, setCities] = useState([]);
+  // 'list' | 'map'. Both views read the same filter state below, so switching
+  // never silently changes what is being searched.
+  const [view, setView] = useState('list');
 
   // Filters state
   const [search, setSearch] = useState(searchParams.get('search') || '');
@@ -67,8 +72,13 @@ export default function PropertiesPage() {
     }
   }, [appliedSearch, city, bedrooms, furnished, maxPrice]);
 
-  // Any filter change starts a fresh first page.
-  useEffect(() => { fetchPage(0); }, [fetchPage]);
+  // Any filter change starts a fresh first page. Skipped entirely in map view,
+  // which fetches its own pins — otherwise every filter move would cost two
+  // requests, one of them for a page nobody is looking at.
+  useEffect(() => {
+    if (view !== 'list') return;
+    fetchPage(0);
+  }, [fetchPage, view]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -86,13 +96,39 @@ export default function PropertiesPage() {
           <h1 className="text-3xl font-black text-white">Smart Property Search &amp; Listings</h1>
           <p className="text-xs text-slate-400">Filter by target budget, city, BHK configuration, and furnished status</p>
         </div>
-        {status === 'ready' && (
-          <span className="px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-xs font-semibold text-blue-400">
-            {/* The real total from the server, not the length of the current
-                page — those differ as soon as there is more than one page. */}
-            Showing {properties.length} of {total} listing{total === 1 ? '' : 's'}
-          </span>
-        )}
+        <div className="flex items-center gap-3">
+          {/* The list's paging count is meaningless in map view, which plots the
+              whole match set and reports its own total. */}
+          {view === 'list' && status === 'ready' && (
+            <span className="px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-xs font-semibold text-blue-400">
+              {/* The real total from the server, not the length of the current
+                  page — those differ as soon as there is more than one page. */}
+              Showing {properties.length} of {total} listing{total === 1 ? '' : 's'}
+            </span>
+          )}
+
+          {/* View switch. Filters live above both views, so this only changes
+              how the same result set is drawn. */}
+          <div className="flex items-center p-1 rounded-xl bg-slate-900 border border-slate-800" role="group" aria-label="Result view">
+            {[
+              { key: 'list', label: 'List', Icon: LayoutGrid },
+              { key: 'map', label: 'Map', Icon: MapIcon },
+            ].map(({ key, label, Icon }) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setView(key)}
+                aria-pressed={view === key}
+                className={`flex items-center space-x-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                  view === key ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* Filter Toolbar */}
@@ -180,7 +216,11 @@ export default function PropertiesPage() {
       </div>
 
       {/* Results */}
-      {status === 'loading' ? (
+      {view === 'map' ? (
+        /* appliedSearch, not search: the map honours the same "press Search to
+           apply" rule as the list, so typing in the box does not re-query. */
+        <PropertyMapSearch filters={{ search: appliedSearch, city, bedrooms, furnished, maxPrice }} />
+      ) : status === 'loading' ? (
         <div className="py-20 text-center space-y-3">
           <Loader2 className="w-7 h-7 text-blue-400 mx-auto animate-spin" />
           <p className="text-xs text-slate-400">Loading listings...</p>

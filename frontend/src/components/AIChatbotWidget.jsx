@@ -47,7 +47,7 @@ export default function AIChatbotWidget() {
       {/* Floating Launcher Button */}
       <button 
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-6 z-50 p-4 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-2xl hover:scale-105 transition-all flex items-center space-x-2 glow-blue"
+        className="fixed bottom-20 right-6 z-50 p-4 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-2xl hover:scale-105 transition-all flex items-center space-x-2 glow-blue"
       >
         <Sparkles className="w-6 h-6 animate-pulse" />
         <span className="text-sm font-bold pr-1">Ask AI Agent</span>

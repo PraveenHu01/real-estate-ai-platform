@@ -78,13 +78,8 @@ export default function Navbar() {
               )}
             </Link>
 
-            <Link to="/chat" className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-blue-400 transition">
+            <Link to="/chat" className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-blue-400 transition" title="AI Chat & Assistant">
               <MessageSquare className="w-5 h-5" />
-            </Link>
-
-            <Link to="/add-property" className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-sm font-semibold flex items-center space-x-2 shadow-lg glow-blue transition">
-              <PlusCircle className="w-4 h-4" />
-              <span>Post Property</span>
             </Link>
 
             {user?.role === 'Admin' && (

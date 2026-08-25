@@ -8,6 +8,7 @@ router.get('/', propertyController.getAllProperties);
 // Literal paths must precede '/:id', or the param route captures them.
 router.get('/cities', propertyController.getCities);
 router.get('/localities', propertyController.getLocalities);
+router.get('/map', propertyController.getMapPins);
 router.get('/template/csv', propertyController.getCsvTemplate);
 router.get('/mine', authMiddleware, propertyController.getMyListings);
 router.get('/wishlist', authMiddleware, propertyController.getWishlist);

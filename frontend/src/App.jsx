@@ -8,6 +8,7 @@ import { AgencyProvider } from './context/AgencyContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import AIChatbotWidget from './components/AIChatbotWidget';
+import FloatingPostPropertyButton from './components/FloatingPostPropertyButton';
 import ProtectedRoute from './components/ProtectedRoute';
 
 import Home from './pages/Home';
@@ -39,7 +40,7 @@ export default function App() {
         <AuthProvider>
           <WishlistProvider>
             <Router>
-              <div className="min-h-screen flex flex-col transition-colors duration-200">
+              <div className="min-h-screen flex flex-col transition-colors duration-200 overflow-x-hidden">
                 <Navbar />
 
               <main className="flex-1">
@@ -78,7 +79,8 @@ export default function App() {
 
               <Footer />
 
-              {/* Floating AI Chatbot Widget - available everywhere */}
+              {/* Floating Bottom Action Buttons - available everywhere */}
+              <FloatingPostPropertyButton />
               <AIChatbotWidget />
             </div>
           </Router>

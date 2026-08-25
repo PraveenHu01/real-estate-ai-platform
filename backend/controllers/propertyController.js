@@ -104,6 +104,30 @@ exports.getAllProperties = async (req, res) => {
   }
 };
 
+/**
+ * Pins for the map view: the same filters as the list, but the whole matching
+ * set rather than one page. See props.findMapPins for why this is a separate
+ * query and not /properties with a larger limit.
+ *
+ * `status` is not read from the query here either — this route is public, so it
+ * must not become a way to plot unapproved submissions on a map.
+ */
+exports.getMapPins = async (req, res) => {
+  try {
+    const { city, minPrice, maxPrice, bedrooms, furnished, search } = req.query;
+
+    const { pins, capped } = await props.findMapPins({
+      city, minPrice, maxPrice, bedrooms, furnished, search,
+    });
+
+    // `capped` travels to the client so the map can say it is showing a subset
+    // instead of silently drawing part of the result and looking complete.
+    res.json({ count: pins.length, capped, limit: props.MAX_MAP_PINS, pins });
+  } catch (error) {
+    unavailable(res, error, 'map pins failed');
+  }
+};
+
 exports.getPropertyById = async (req, res) => {
   try {
     const property = await props.findPropertyById(req.params.id);

@@ -22,6 +22,12 @@ const MAX_PAGE_SIZE = 60;
 // indexes are already there) instead of raising the cap.
 const AI_CATALOGUE_CAP = 500;
 
+// The map draws every match at once, so it cannot use MAX_PAGE_SIZE — but it
+// also must not be an unbounded SELECT. This ceiling sits well above the
+// current catalogue; findMapPins reports when it clips so the UI can say so
+// rather than quietly drawing a subset.
+const MAX_MAP_PINS = 2000;
+
 const asArray = (v) => {
   const parsed = typeof v === 'string' ? JSON.parse(v) : v;
   return Array.isArray(parsed) ? parsed : [];
@@ -197,6 +203,74 @@ async function countProperties(filters = {}) {
   const { clause, params } = buildWhere(filters);
   const row = await queryOne(`SELECT COUNT(*)::int AS n FROM properties ${clause}`, params);
   return row ? row.n : 0;
+}
+
+/**
+ * Narrow a WHERE clause to rows that can actually be plotted.
+ *
+ * Split out from findMapPins so the composition is checkable without a
+ * database. buildWhere returns '' when it has no conditions, and AND-ing onto
+ * an empty string would emit `WHERE AND ...` — invalid SQL — so both branches
+ * are built explicitly and both are asserted in the self-check below.
+ */
+function withMappableCoords(clause) {
+  const geo = 'lat IS NOT NULL AND lng IS NOT NULL AND lat <> 0 AND lng <> 0';
+  return clause ? `${clause} AND ${geo}` : `WHERE ${geo}`;
+}
+
+/**
+ * Every listing matching `filters` that can actually be drawn on a map.
+ *
+ * Deliberately not findProperties with a large limit. The map needs the whole
+ * result set at once, which MAX_PAGE_SIZE forbids, and it needs almost none of
+ * each row: description, images, amenities and documents would turn a
+ * 600-listing response into megabytes of payload the map never reads. Only the
+ * columns a pin and its popup render are selected, and only the first photo —
+ * `images->>0` rather than the whole JSONB array.
+ *
+ * buildWhere is shared with findProperties so the two views can never disagree
+ * about what the filters mean, and so the status = 'Approved' invariant applies
+ * here too: an unapproved listing must not surface as a pin.
+ *
+ * Rows without usable coordinates are excluded in SQL. toProperty() coerces a
+ * NULL lat/lng to 0, so a listing that was never geocoded would otherwise be
+ * drawn at (0, 0) — in the Atlantic off West Africa — as a pin a buyer can
+ * click and open.
+ *
+ * @returns {Promise<{pins: object[], capped: boolean}>}
+ */
+async function findMapPins(filters = {}) {
+  const { clause, params } = buildWhere(filters);
+
+  const { rows } = await query(
+    `SELECT id, title, city, location, lat, lng, price_lakhs, area_sqft,
+            bedrooms, bathrooms, furnished, images->>0 AS thumb
+       FROM properties
+       ${withMappableCoords(clause)}
+       ORDER BY created_at DESC
+       LIMIT $${params.length + 1}`,
+    [...params, MAX_MAP_PINS + 1],
+  );
+
+  // Asking for one row beyond the cap detects a clipped set without a second
+  // COUNT query.
+  const capped = rows.length > MAX_MAP_PINS;
+  const pins = (capped ? rows.slice(0, MAX_MAP_PINS) : rows).map((row) => ({
+    id: row.id,
+    title: row.title,
+    city: row.city,
+    location: row.location,
+    lat: num(row.lat),
+    lng: num(row.lng),
+    price_lakhs: num(row.price_lakhs),
+    area_sqft: num(row.area_sqft),
+    bedrooms: num(row.bedrooms, 1),
+    bathrooms: num(row.bathrooms, 1),
+    furnished: row.furnished,
+    thumb: row.thumb || '',
+  }));
+
+  return { pins, capped };
 }
 
 /**
@@ -592,6 +666,8 @@ module.exports = {
   findProperties,
   findPropertyById,
   countProperties,
+  findMapPins,
+  withMappableCoords,
   insertProperty,
   updatePropertyStatus,
   updatePropertyAgent,
@@ -611,6 +687,7 @@ module.exports = {
   getAdminMetrics,
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,
+  MAX_MAP_PINS,
 };
 
 // --------------------------------------------------------------- self-check
@@ -646,6 +723,21 @@ if (require.main === module) {
 
   // Garbage numerics are dropped rather than becoming NaN in the SQL.
   assert.deepStrictEqual(buildWhere({ bedrooms: 'All', maxPrice: 'abc' }).params, ['Approved'], 'ignores unparseable numbers');
+
+  // The map's WHERE composes onto buildWhere's output without ever emitting
+  // `WHERE AND`, in both the has-conditions and no-conditions cases.
+  const mapWhere = withMappableCoords(buildWhere({}).clause);
+  assert.ok(mapWhere.startsWith('WHERE status = $1'), 'map where keeps the status condition');
+  assert.ok(mapWhere.includes('AND lat IS NOT NULL'), 'map where adds the coordinate guard');
+  assert.ok(!mapWhere.includes('WHERE AND'), 'no dangling AND after WHERE');
+  assert.strictEqual(
+    withMappableCoords(''),
+    'WHERE lat IS NOT NULL AND lng IS NOT NULL AND lat <> 0 AND lng <> 0',
+    'an empty clause still produces a valid WHERE',
+  );
+  // (0, 0) is excluded, not just NULL: toProperty coerces a missing coordinate
+  // to 0, which would otherwise plot in the Atlantic as a clickable pin.
+  assert.ok(mapWhere.includes('lat <> 0') && mapWhere.includes('lng <> 0'), 'null island excluded');
 
   // Paging is clamped at both ends.
   assert.strictEqual(paging({}).limit, DEFAULT_PAGE_SIZE, 'default page size');

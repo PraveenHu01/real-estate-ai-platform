@@ -1,5 +1,6 @@
 import React from 'react';
-import { Building2, Sparkles, Shield, Cpu, ExternalLink, Phone, Mail, MapPin } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Building2, Sparkles, Shield, Cpu, ExternalLink, Phone, Mail, MapPin, PlusCircle, ArrowRight, UploadCloud } from 'lucide-react';
 import { useAgency } from '../context/AgencyContext';
 
 export default function Footer() {
@@ -7,6 +8,43 @@ export default function Footer() {
 
   return (
     <footer className="border-t border-slate-800/80 bg-slate-950 text-slate-400 mt-20">
+      {/* Top Action Banner: Post Property CTA */}
+      <div className="border-b border-slate-800/60 bg-gradient-to-r from-blue-950/40 via-slate-900/60 to-indigo-950/40">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="space-y-1 text-center md:text-left">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-[11px] font-bold text-blue-400">
+                <Sparkles className="w-3 h-3 text-blue-400" />
+                <span>Zero Listing Fees • Instant AI Valuation</span>
+              </div>
+              <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+                Want to Sell or Rent Your Property?
+              </h3>
+              <p className="text-xs text-slate-400 max-w-xl">
+                List your residential or commercial property on InvestAI. Reach thousands of verified buyers with automated 5-year ROI forecasts and price analytics.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3 shrink-0">
+              <Link
+                to="/add-property"
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-lg shadow-blue-500/25 transition-all transform hover:-translate-y-0.5"
+              >
+                <PlusCircle className="w-4 h-4" />
+                <span>Post Property Free</span>
+                <ArrowRight className="w-3.5 h-3.5 ml-0.5" />
+              </Link>
+              <Link
+                to="/my-listings"
+                className="inline-flex items-center gap-1.5 px-4 py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white text-xs font-bold transition"
+              >
+                <span>My Listings</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           
@@ -50,12 +88,14 @@ export default function Footer() {
           </div>
 
           <div>
-            <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-4">AI Features</h4>
+            <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-4">Quick Links</h4>
             <ul className="space-y-2 text-xs">
-              <li><a href="/price-predictor" className="hover:text-blue-400 transition">Random Forest Price Predictor</a></li>
-              <li><a href="/investment-analysis" className="hover:text-emerald-400 transition">5-Year CAGR & ROI Forecast</a></li>
-              <li><a href="/ai-recommendations" className="hover:text-purple-400 transition">Lifestyle Proximity Matcher</a></li>
-              <li><a href="/compare" className="hover:text-blue-400 transition">Side-by-Side Property Comparator</a></li>
+              <li><Link to="/add-property" className="text-blue-400 hover:text-blue-300 font-semibold transition flex items-center gap-1.5"><PlusCircle className="w-3 h-3" /> Post New Property</Link></li>
+              <li><Link to="/my-listings" className="hover:text-white transition">My Listed Properties</Link></li>
+              <li><Link to="/price-predictor" className="hover:text-blue-400 transition">Random Forest Price Predictor</Link></li>
+              <li><Link to="/investment-analysis" className="hover:text-emerald-400 transition">5-Year CAGR & ROI Forecast</Link></li>
+              <li><Link to="/ai-recommendations" className="hover:text-purple-400 transition">Lifestyle Proximity Matcher</Link></li>
+              <li><Link to="/compare" className="hover:text-blue-400 transition">Side-by-Side Property Comparator</Link></li>
             </ul>
           </div>
 
