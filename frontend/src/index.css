@@ -43,10 +43,17 @@
     --text-muted: #a1a1aa;
   }
 
-  /* Prevent any horizontal scrollbar from floating buttons or
-     wide content that accidentally poke past the viewport. */
-  html, body {
-    overflow-x: hidden;
+  /* Strict global layout protection to eliminate horizontal scrolling across all viewports */
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  html, body, #root {
+    overflow-x: hidden !important;
+    max-width: 100vw !important;
+    width: 100% !important;
+    margin: 0;
+    padding: 0;
   }
 
   body {

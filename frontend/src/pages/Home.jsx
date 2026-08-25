@@ -39,7 +39,7 @@ export default function Home() {
   useEffect(fetchProperties, [fetchProperties]);
 
   return (
-    <div className="space-y-20 pb-16">
+    <div className="space-y-20 pb-16 max-w-full overflow-x-hidden">
       
       {/* Hero Section */}
       <section className="relative pt-12 pb-20 overflow-hidden">
