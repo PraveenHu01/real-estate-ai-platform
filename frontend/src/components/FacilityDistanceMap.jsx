@@ -11,7 +11,7 @@ const createCustomIcon = (color) => L.divIcon({
   iconAnchor: [7, 7]
 });
 
-const propIcon = createCustomIcon('#3b82f6');
+const propIcon = createCustomIcon('#d4af37');
 const schoolIcon = createCustomIcon('#10b981');
 const hospitalIcon = createCustomIcon('#ef4444');
 const metroIcon = createCustomIcon('#8b5cf6');
@@ -70,7 +70,7 @@ export default function FacilityDistanceMap({ lat = 23.2333, lng = 77.4343, titl
               <div className="text-xs font-bold text-slate-900">{title}</div>
             </Popup>
           </Marker>
-          <Circle center={position} radius={1500} pathOptions={{ color: '#3b82f6', fillColor: '#3b82f6', fillOpacity: 0.1 }} />
+          <Circle center={position} radius={1500} pathOptions={{ color: '#d4af37', fillColor: '#d4af37', fillOpacity: 0.12 }} />
 
           {/* Nearby markers */}
           {nearbyPlaces.map((p, idx) => (

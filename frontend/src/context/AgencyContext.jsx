@@ -5,7 +5,7 @@ const DEFAULT_AGENCY = {
   agencyName: 'Apex Realty Advisory',
   tagline: 'AI-Powered Premier Property & Investment Consulting',
   logoUrl: '',
-  primaryColor: '#2563eb',
+  primaryColor: '#d4af37',
   phone: '+91 98765 43210',
   whatsapp: '919876543210',
   email: 'contact@apexrealty.com',

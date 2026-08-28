@@ -35,9 +35,9 @@ function priceIcon(lakhs) {
   return L.divIcon({
     className: 'property-price-pin',
     html: `<div style="
-      background:#1d4ed8; color:#fff; font-size:11px; font-weight:700;
-      padding:3px 7px; border-radius:9999px; border:2px solid #fff;
-      box-shadow:0 2px 6px rgba(0,0,0,.45); white-space:nowrap;
+      background: linear-gradient(135deg, #d4af37, #996515); color:#000; font-size:11px; font-weight:800;
+      padding:3px 8px; border-radius:9999px; border:2px solid #ffffff;
+      box-shadow:0 2px 8px rgba(0,0,0,.6); white-space:nowrap;
     ">${label}</div>`,
     iconSize: [54, 22],
     iconAnchor: [27, 11],

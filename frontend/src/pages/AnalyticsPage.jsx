@@ -9,7 +9,7 @@ import api from '../services/api';
 // Line colours, applied in order to whichever cities the API returns. The chart
 // used to hardcode Bhopal/Indore/Bengaluru as dataKeys, so it drew flat empty
 // lines for cities with no listings and hid every other city that had them.
-const SERIES_COLORS = ['#3b82f6', '#10b981', '#8b5cf6', '#f59e0b', '#ef4444'];
+const SERIES_COLORS = ['#d4af37', '#10b981', '#8b5cf6', '#f59e0b', '#ef4444'];
 const AXIS = { stroke: '#64748b', fontSize: 12 };
 const TOOLTIP = {
   contentStyle: { backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '0.5rem', color: '#fff' },
@@ -84,7 +84,7 @@ export default function AnalyticsPage() {
                 <XAxis dataKey="city" {...AXIS} />
                 <YAxis {...AXIS} allowDecimals={false} />
                 <Tooltip {...TOOLTIP} />
-                <Bar dataKey="count" name="Listings" fill="#3b82f6" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="count" name="Listings" fill="#d4af37" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </Card>
