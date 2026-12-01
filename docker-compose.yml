@@ -32,6 +32,9 @@ services:
     environment:
       - PORT=8000
       - INTERNAL_SERVICE_KEY=real-estate-internal-dev-key
+      - VALUATION_MODEL_PATH=/app/valuationModel.json
+    volumes:
+      - ./backend/utils/valuationModel.json:/app/valuationModel.json:ro
 
   # --- Node.js Backend API ---
   backend:

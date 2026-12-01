@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { WishlistProvider } from './context/WishlistContext';
@@ -13,25 +13,34 @@ import ProtectedRoute from './components/ProtectedRoute';
 
 import Home from './pages/Home';
 import PropertiesPage from './pages/PropertiesPage';
-import PropertyDetailsPage from './pages/PropertyDetailsPage';
-import AddPropertyPage from './pages/AddPropertyPage';
-import AIRecommendationsPage from './pages/AIRecommendationsPage';
-import PricePredictorPage from './pages/PricePredictorPage';
-import InvestmentAnalysisPage from './pages/InvestmentAnalysisPage';
-import ComparePage from './pages/ComparePage';
-import WishlistPage from './pages/WishlistPage';
-import LoanCalculatorPage from './pages/LoanCalculatorPage';
-import ChatPage from './pages/ChatPage';
-import AdminDashboard from './pages/AdminDashboard';
-import AnalyticsPage from './pages/AnalyticsPage';
-import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
-import VerifyEmailPage from './pages/VerifyEmailPage';
-import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import ResetPasswordPage from './pages/ResetPasswordPage';
-import MfaSetupPage from './pages/MfaSetupPage';
-import MyListingsPage from './pages/MyListingsPage';
 import NotFoundPage from './pages/NotFoundPage';
+
+const PropertyDetailsPage = lazy(() => import('./pages/PropertyDetailsPage'));
+const AddPropertyPage = lazy(() => import('./pages/AddPropertyPage'));
+const AIRecommendationsPage = lazy(() => import('./pages/AIRecommendationsPage'));
+const PricePredictorPage = lazy(() => import('./pages/PricePredictorPage'));
+const InvestmentAnalysisPage = lazy(() => import('./pages/InvestmentAnalysisPage'));
+const ComparePage = lazy(() => import('./pages/ComparePage'));
+const WishlistPage = lazy(() => import('./pages/WishlistPage'));
+const LoanCalculatorPage = lazy(() => import('./pages/LoanCalculatorPage'));
+const ChatPage = lazy(() => import('./pages/ChatPage'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
+const MfaSetupPage = lazy(() => import('./pages/MfaSetupPage'));
+const MyListingsPage = lazy(() => import('./pages/MyListingsPage'));
+
+function PageLoader() {
+  return (
+    <div className="max-w-7xl mx-auto px-4 py-24 text-center text-sm text-slate-400">
+      Loading page...
+    </div>
+  );
+}
 
 export default function App() {
   return (
@@ -44,7 +53,8 @@ export default function App() {
                 <Navbar />
 
               <main className="flex-1">
-                <Routes>
+                <Suspense fallback={<PageLoader />}>
+                  <Routes>
                   <Route path="/" element={<Home />} />
                   <Route path="/properties" element={<PropertiesPage />} />
                   <Route path="/property/:id" element={<PropertyDetailsPage />} />
@@ -75,6 +85,7 @@ export default function App() {
                       rendered an empty <main> with no message. */}
                   <Route path="*" element={<NotFoundPage />} />
                 </Routes>
+                </Suspense>
               </main>
 
               <Footer />

@@ -19,25 +19,25 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-50 glass-nav">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20">
+        <div className="flex flex-wrap items-center justify-between min-h-20 gap-y-3 py-4">
           
           {/* Brand Logo */}
-          <Link to="/" className="flex items-center space-x-3 group">
+          <Link to="/" className="flex shrink-0 items-center space-x-3 group">
             <div className="w-11 h-11 rounded-xl overflow-hidden shadow-lg group-hover:scale-105 transition-transform border border-blue-500/30">
               <img src="/logo.png" alt="InvestAI Logo" className="w-full h-full object-cover" />
             </div>
             <div>
-              <span className="text-2xl font-extrabold bg-gradient-to-r from-white via-slate-100 to-blue-400 bg-clip-text text-transparent tracking-tight">
-                Invest<span className="text-blue-500">AI</span>
+              <span className="text-2xl font-extrabold tracking-tight whitespace-nowrap">
+                <span className="text-black dark:text-white">Invest</span><span className="text-[#92400e] dark:text-[#facc15]">AI</span>
               </span>
-              <span className="block text-[10px] uppercase font-bold tracking-widest text-slate-400 -mt-1">
+              <span className="block text-[10px] uppercase font-bold tracking-widest text-slate-500 dark:text-slate-400 -mt-1">
                 Real Estate Platform
               </span>
             </div>
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center space-x-1">
+          <nav aria-label="Main navigation" className="hidden lg:flex order-last w-full items-center justify-center gap-1 border-t border-slate-800 pt-3">
             <Link to="/properties" className="px-3.5 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/60 transition">
               Properties
             </Link>
@@ -104,8 +104,8 @@ export default function Navbar() {
                   <div className="w-9 h-9 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-sm font-bold text-blue-400">
                     {user.name ? user.name[0].toUpperCase() : 'U'}
                   </div>
-                  <div className="text-left">
-                    <span className="block text-xs font-semibold text-white leading-tight">{user.name}</span>
+                  <div className="text-left min-w-0">
+                    <span title={user.name} className="block max-w-28 truncate text-xs font-semibold text-white leading-tight">{user.name}</span>
                     <span className="block text-[10px] text-blue-400 font-medium leading-tight">{user.role}</span>
                   </div>
                 </div>
@@ -127,7 +127,7 @@ export default function Navbar() {
 
           {/* Mobile Menu Button */}
           <div className="lg:hidden flex items-center space-x-2">
-            <button onClick={() => setMobileOpen(!mobileOpen)} className="p-2 text-slate-300 hover:text-white">
+            <button type="button" onClick={() => setMobileOpen(!mobileOpen)} aria-label={mobileOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileOpen} aria-controls="mobile-navigation" className="p-2 text-slate-300 hover:text-white">
               {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
           </div>
@@ -136,7 +136,7 @@ export default function Navbar() {
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="lg:hidden glass-card border-t border-slate-800 px-4 pt-3 pb-6 space-y-2">
+        <nav id="mobile-navigation" aria-label="Mobile navigation" className="lg:hidden glass-card max-h-[calc(100dvh-80px)] overflow-y-auto border-t border-slate-800 px-4 pt-3 pb-6 space-y-2">
           <div className="py-2 border-b border-slate-800 flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-400">Theme Appearance</span>
             <ThemeToggle />
@@ -165,7 +165,7 @@ export default function Navbar() {
               <Link to="/register" onClick={() => setMobileOpen(false)} className="w-1/2 text-center py-2 bg-blue-600 rounded-lg text-sm font-medium">Register</Link>
             </div>
           )}
-        </div>
+        </nav>
       )}
     </header>
   );

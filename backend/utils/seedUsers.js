@@ -3,7 +3,7 @@
 require('dotenv').config();
 
 const { connect, migrate, close } = require('../db');
-const { createUser, findByEmail, countUsers } = require('../db/users');
+const { createUser, setEmailVerified, countUsers } = require('../db/users');
 const { hashPassword } = require('./password');
 
 const DEMO_USERS = [
@@ -34,7 +34,9 @@ async function seedUsers() {
         role: u.role,
         phone: '+91 98765 00000',
       });
-      console.log(`[seed] Created: ${user.email} (${user.role}) — password: ${u.password}`);
+      // Seeded demo accounts must be immediately usable from the Login quick-fill buttons.
+      await setEmailVerified(user.id);
+      console.log(`[seed] Created & verified: ${user.email} (${user.role}) — password: ${u.password}`);
     }
 
     console.log('[seed] Done. Update the quick-fill buttons to use the new passwords.');

@@ -69,13 +69,31 @@ router.get('/', authMiddleware, roleMiddleware(['Admin', 'Agent']), async (req, 
   }
 });
 
+const leadUpdateSchema = z.object({
+  status: z.enum(['New', 'Contacted', 'Visit_Scheduled', 'Negotiating', 'Closed', 'Lost']).optional(),
+  notes: z.string().trim().max(2000).optional(),
+  assignedAgentId: z.string().trim().max(100).nullish(),
+}).refine(
+  (d) => d.status !== undefined || d.notes !== undefined || d.assignedAgentId !== undefined,
+  'At least one field (status, notes, or assignedAgentId) is required'
+);
+
 // Protected (Admin & Agent): Update lead status & notes
 router.patch('/:id/status', authMiddleware, roleMiddleware(['Admin', 'Agent']), async (req, res) => {
   try {
-    const { id } = req.params;
-    const { status, notes, assignedAgentId } = req.body || {};
+    const parsed = leadUpdateSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0]?.message || 'Invalid lead update';
+      return res.status(400).json({ message: issue });
+    }
 
-    const updated = await updateLeadStatus(id, { status, notes, assignedAgentId });
+    const { id } = req.params;
+    const isAgent = req.user.role === 'Agent';
+    const patch = isAgent
+      ? { status: parsed.data.status, notes: parsed.data.notes }
+      : parsed.data;
+
+    const updated = await updateLeadStatus(id, patch, isAgent ? req.user.id : null);
     if (!updated) {
       return res.status(404).json({ message: 'Lead not found' });
     }

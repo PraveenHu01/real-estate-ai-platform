@@ -1,212 +1,145 @@
-# 🏢 AI-Powered Real Estate Investment & Property Recommendation Platform
+# InvestAI — AI-Powered Real Estate Investment & Advisory Platform
 
-> **Resume Title:** AI-Powered Real Estate Investment & Property Recommendation Platform using React, Node.js, PostgreSQL, Python, Machine Learning, Leaflet Maps, and JWT Authentication
+A full-stack, production-hardened real estate investment platform built with **React 18, Node.js/Express, PostgreSQL, Python/FastAPI (Scikit-Learn), Groq/Gemini LLM tool-calling, Leaflet Maps, and Vercel Blob**.
 
-A full-stack, production-grade web application that helps users **buy, rent, and invest in properties** using Artificial Intelligence — featuring ML price prediction, 5-year ROI forecasts, crime safety analysis, and buyer-seller chat.
+Users can search and map-filter listings, run ML property valuations and 5-year ROI forecasts, compare properties side-by-side, save wishlists synced to PostgreSQL, message sellers, submit properties with direct-to-cloud photo uploads, and manage leads & white-label agency branding from the Admin CRM.
 
 ---
 
-## 🚀 Tech Stack
+## Tech Stack
 
 | Layer | Technology |
 |---|---|
-| **Frontend** | React 18 (Vite), Tailwind CSS, Recharts, Leaflet Maps |
-| **Backend** | Node.js, Express.js, JWT Auth, Argon2id, PostgreSQL (`pg`) |
-| **ML Service** | Python, FastAPI, Scikit-Learn (Random Forest), Pandas, NumPy, Joblib |
-| **Database** | PostgreSQL — the single source of truth for users, listings, and messages |
-| **File storage** | Vercel Blob (direct browser upload for photos and documents) |
-| **Maps** | Leaflet + OpenStreetMap (free, no API key required) |
-| **Auth** | JWT in HttpOnly cookies, Argon2id password hashing, TOTP two-factor |
+| **Frontend** | React 18 (Vite, `React.lazy` route splitting), Tailwind CSS (OLED Dark + Light theme), Recharts, Leaflet + OpenStreetMap |
+| **Backend API** | Node.js 24, Express.js, Zod validation, Helmet, express-rate-limit, Nodemailer |
+| **Database** | PostgreSQL (`pg` pooled client) — single source of truth for users, sessions, listings, wishlists, chats, leads, and agency settings |
+| **Authentication & Security** | Argon2id (`@node-rs/argon2`), HaveIBeenPwned k-anonymity check, HttpOnly JWT cookies with refresh rotation & reuse detection, TOTP 2FA (`qrcode`), AES-256-GCM PII encryption + HMAC-SHA256 email index, `auth_events` audit log |
+| **AI & ML** | Groq (`llama-3.3-70b-versatile`) with live catalogue tool-calling + Gemini fallback; Python FastAPI + Scikit-Learn (`train.py` / `app.py`) + portable log-linear Ridge valuation (`valuationModel.json`) shared identically by Node and Python |
+| **Storage & Hosting** | Vercel Blob (direct browser uploads via short-lived tokens), Vercel Serverless (`api/index.js`), Docker Compose, Render blueprint, Electron desktop shell (`desktop/`) |
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
-```
+```text
 Real Estate AI Platform/
-├── frontend/                   # React + Vite + Tailwind CSS
+├── api/
+│   └── index.js                 # Vercel serverless entrypoint exporting backend/app.js
+├── backend/
+│   ├── app.js                   # Express wiring (CORS, Helmet, rate limits, routes, health)
+│   ├── server.js                # Long-running Node server entrypoint (local / Docker / Render)
+│   ├── controllers/             # auth, property, ai, chat, admin, analytics
+│   ├── db/                      # Postgres pool, schema.postgres.sql, users, properties, chat, leads, agency
+│   ├── middleware/              # authMiddleware (HttpOnly JWT), roleMiddleware (RBAC), rateLimit
+│   ├── routes/                  # auth, properties, ai, admin, chat, analytics, upload, agency, leads
+│   ├── services/                # groqService (tool-calling), propertyQuery, emailService
+│   ├── utils/                   # crypto, password, tokens, totp, audit, sanitize, cityProfiles, valuationModel.js(on), seeders
+│   └── verify-auth.js           # Auth & crypto foundation verification suite
+├── frontend/
 │   ├── src/
-│   │   ├── components/         # Navbar, Footer, PropertyCard, EMICalculator,
-│   │   │                       # FacilityDistanceMap, CrimeHeatMap,
-│   │   │                       # PropertyComparator, AIChatbotWidget, ChatModal
-│   │   ├── pages/              # Home, Properties, Details, PricePredictor,
-│   │   │                       # InvestmentAnalysis, AIRecommendations, Compare,
-│   │   │                       # Wishlist, Chat, LoanCalculator, Analytics,
-│   │   │                       # AdminDashboard, Login, Register, AddProperty
-│   │   ├── context/            # AuthContext, WishlistContext
-│   │   └── services/           # Axios API client
-│   └── package.json
-│
-├── backend/                    # Node.js + Express REST API + Socket.IO
-│   ├── controllers/            # auth, property, ai (ML proxy), chat, admin, analytics
-│   ├── routes/                 # All route definitions
-│   ├── models/                 # User, Property, Chat, Wishlist (MongoDB schemas)
-│   ├── middleware/             # authMiddleware (JWT), roleMiddleware (RBAC)
-│   ├── utils/seedData.js       # 5-city Indian property seed data
-│   ├── server.js               # Express + Socket.IO entry point
-│   └── package.json
-│
-└── ml-service/                 # Python FastAPI ML Microservice
-    ├── train.py                # Generates dataset + trains Random Forest model
-    ├── predict.py              # PropertyAIEngine class (predict + investment logic)
-    ├── app.py                  # FastAPI endpoints
-    ├── dataset.csv             # Generated after running train.py
-    ├── model.pkl               # Saved ML artifacts (generated after train.py)
-    └── requirements.txt        # Python dependencies
+│   │   ├── components/          # Navbar, Footer, PropertyCard, PropertyMapSearch, CrimeHeatMap,
+│   │   │                        # FacilityDistanceMap, EMICalculator, BrochureGenerator,
+│   │   │                        # BulkPropertyUploader, LeadCaptureModal, AIChatbotWidget, ChatModal
+│   │   ├── context/             # AuthContext, WishlistContext, ThemeContext, AgencyContext
+│   │   ├── hooks/               # useChatThread (REST polling)
+│   │   ├── pages/               # Home, Properties, Details, PricePredictor, InvestmentAnalysis,
+│   │   │                        # AIRecommendations, Compare, Wishlist, Chat, MyListings,
+│   │   │                        # AddProperty, AdminDashboard, Analytics, Login/Register/MFA/Reset
+│   │   └── services/api.js      # Axios client with cookie auth & silent refresh interceptor
+│   ├── check-theme.html         # Dev-only WCAG 4.5:1 contrast verification harness
+│   └── check-ai-chat.html       # Dev-only AI chatbot state-machine verification harness
+├── ml-service/
+│   ├── app.py                   # FastAPI microservice (/predict-price, /investment-analysis, /recommend-properties, /crime-data)
+│   ├── train.py                 # Trains Random Forest + exports shared backend/utils/valuationModel.json
+│   ├── predict.py               # PropertyAIEngine (SHA-256 verified model.pkl + valuationModel.json + city profiles)
+│   └── ingest_zips.py           # Optional ingestion for city CSV datasets
+├── desktop/                     # Electron wrapper (boots local services in dev or loads deployed app)
+├── check-env.js                 # Environment & Vercel secret hygiene audit script
+├── docker-compose.yml           # Full-stack local containers (Postgres + ML + Backend + Nginx Frontend)
+└── vercel.json                  # Unified Vercel SPA + /api serverless routing & security headers
 ```
 
 ---
 
-## 🤖 All 16 Modules Implemented
+## Running Locally
 
-| # | Module | Status |
-|---|---|---|
-| 1 | **Authentication** — Login, Register, JWT, Role-based (Buyer/Seller/Admin) | ✅ |
-| 2 | **Property Listings** — CRUD, multi-image, documents, status approval | ✅ |
-| 3 | **Smart Search** — Filter by city, budget, BHK, furnished, keyword | ✅ |
-| 4 | **AI Property Recommendation** — Scored by budget, proximity, lifestyle | ✅ |
-| 5 | **Property Price Prediction** ⭐⭐⭐⭐⭐ — Random Forest ML model | ✅ |
-| 6 | **Investment Analysis** ⭐⭐⭐⭐⭐ — 1Y/3Y/5Y forecast, ROI%, AI rating | ✅ |
-| 7 | **Loan EMI Calculator** — Sliders, amortization, principal/interest chart | ✅ |
-| 8 | **Interactive Map** — Leaflet + facility radius (metro, school, hospital) | ✅ |
-| 9 | **Crime Safety Analysis** — AI safety score, zone classification | ✅ |
-| 10 | **Nearby Facilities** — Schools, hospitals, ATMs, restaurants, metro | ✅ |
-| 11 | **Property Comparison** — Side-by-side: price, ROI, EMI, safety | ✅ |
-| 12 | **Wishlist** — Save/unsave with LocalStorage + heart toggle | ✅ |
-| 13 | **Real-Time Chat** — Buyer ↔ Seller with Socket.IO + ChatModal | ✅ |
-| 14 | **Admin Dashboard** — Approve/reject listings, platform metrics | ✅ |
-| 15 | **Analytics Dashboard** — Recharts: price trends, city distribution, users | ✅ |
-| 16 | **AI Chatbot** — NLP property finder floating widget | ✅ |
+### Prerequisites
+* **Node.js 24.x**
+* **PostgreSQL** (local Postgres or a hosted Neon / Supabase / Vercel Postgres `DATABASE_URL`)
+* *(Optional)* **Python 3.11+** for the FastAPI ML microservice
 
----
-
-## 🏃 How to Run
-
-### Step 1 — Python ML Service
-
+### 1. Install Dependencies
 ```bash
-cd ml-service
-
-# Install Python dependencies (use a virtualenv recommended)
-pip install -r requirements.txt
-
-# Train the Random Forest model (generates dataset.csv + model.pkl)
-python train.py
-
-# Start the FastAPI ML service on port 8000
-uvicorn app:app --reload --port 8000
+npm install
+cd backend && npm install
+cd ../frontend && npm install
 ```
-✅ ML Service running at: http://localhost:8000  
-✅ API Docs (Swagger): http://localhost:8000/docs
 
----
-
-### Step 2 — Node.js Backend
-
+### 2. Configure Environment & Migrate Database
+Create `backend/.env` from `backend/.env.example` and set at least `DATABASE_URL`:
 ```bash
 cd backend
+npm run db:migrate       # Applies db/schema.postgres.sql (idempotent)
+npm run seed:users       # Seeds verified demo Buyer / Seller / Admin accounts
+npm run seed:properties  # Seeds the Indian real estate property catalogue
+```
+> Auth secrets (`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `ENCRYPTION_KEY`, `EMAIL_HMAC_KEY`) are auto-generated in `backend/.env` in development. In production, generate them once with `npm run keys` and configure them in your host's environment variables.
 
-# Install dependencies
-npm install
+### 3. Start Services
+```bash
+# Terminal 1 — Backend API (http://localhost:5000)
+npm run dev:backend
 
-# Start backend server on port 5000
+# Terminal 2 — React Frontend (http://localhost:3000, proxies /api -> :5000)
 npm run dev
 ```
-✅ Backend running at: http://localhost:5000  
-✅ Health check: http://localhost:5000/api/health
 
-> **MongoDB is optional.** The backend automatically falls back to an in-memory seed dataset if MongoDB is not running — perfect for demo and development.
+*(Optional)* **Terminal 3 — Python ML Service (`http://localhost:8000`):**
+```bash
+cd ml-service
+pip install -r requirements.txt
+python train.py
+uvicorn app:app --reload --port 8000
+```
+If `ML_SERVICE_URL` is unset or the ML service is offline, the Node backend uses `backend/utils/valuationModel.json` and `backend/utils/cityProfiles.js` so valuations and recommendations remain consistent.
+
+*(Optional)* **Full Docker Stack:**
+```bash
+docker compose up --build
+```
 
 ---
 
-### Step 3 — React Frontend
+## Verification & Checks
 
 ```bash
-cd frontend
-
-# Install dependencies
-npm install
-
-# Start Vite dev server on port 3000
-npm run dev
+npm test                     # Runs backend auth, crypto, TOTP, SQL scoping, and Zod validation checks
+npm run build                # Builds the production Vite bundle
+node check-env.js            # Audits required runtime & build-time environment variables
+cd frontend && node check-icons.cjs   # Verifies all lucide-react icon imports exist
 ```
-✅ Frontend running at: http://localhost:3000
 
 ---
 
-## 🔑 Demo Credentials (Quick Login)
+## Demo Credentials (after `npm run seed:users`)
 
 | Role | Email | Password |
 |---|---|---|
-| **Buyer** | buyer@realestateai.com | buyer123 |
-| **Seller** | seller@realestateai.com | seller123 |
-| **Admin** | admin@realestateai.com | admin123 |
+| **Buyer** | `buyer@realestateai.com` | `BuyerDemo2026!` |
+| **Seller** | `seller@realestateai.com` | `SellerDemo2026!` |
+| **Admin** | `admin@realestateai.com` | `AdminDemo2026!` |
 
-> On the Login page, click the quick-fill **Buyer / Seller / Admin** buttons for one-click demo login.
-
----
-
-## 🏙️ Supported Cities
-
-| City | Key Localities | Avg Price/sqft |
-|---|---|---|
-| Bhopal | MP Nagar, Arera Colony, Kolar Road, Hoshangabad Road | ₹3,000–6,500 |
-| Indore | Vijay Nagar, Palasia, AB Road, Bypass Road | ₹3,500–7,500 |
-| Bengaluru | Indiranagar, Koramangala, Whitefield, HSR Layout | ₹6,500–16,000 |
-| Mumbai | Bandra West, Andheri East, Powai, Thane | ₹12,000–38,000 |
-| Delhi | Dwarka, Vasant Kunj, Rohini, South Extension | ₹7,500–22,000 |
+> Click the **Buyer / Seller / Admin** quick-fill buttons on `/login`. *(Admin accounts are prompted to enroll TOTP 2FA on first sign-in.)*
 
 ---
 
-## 🧠 ML Model Details
+## Key API Endpoints (`/api`)
 
-- **Algorithm:** Random Forest Regressor (100 estimators, max depth 15)
-- **Training Data:** 1,500 synthetic Indian real estate records with realistic price distributions per city
-- **Features:** area_sqft, bedrooms, bathrooms, age_years, parking, floor, furnished_code, crime_score, school_dist_m, hospital_dist_m, metro_dist_m + one-hot encoded city & location
-- **Target:** price_lakhs
-- **Typical R² Score:** 0.92–0.96
-- **Fallback:** Formula-based prediction if model.pkl not found
-
----
-
-## 🔌 API Endpoints
-
-### Node Backend (`localhost:5000`)
-| Method | Route | Description |
-|---|---|---|
-| POST | `/api/auth/register` | Register new user |
-| POST | `/api/auth/login` | Login & get JWT |
-| GET | `/api/properties` | List/filter properties |
-| POST | `/api/properties` | Add new property (Seller) |
-| GET | `/api/properties/:id` | Get property details |
-| POST | `/api/ai/predict-price` | ML price prediction proxy |
-| POST | `/api/ai/investment-analysis` | ROI analysis proxy |
-| POST | `/api/ai/recommend` | AI recommendations proxy |
-| POST | `/api/ai/chat` | AI chatbot proxy |
-| GET | `/api/admin/dashboard` | Admin metrics (Admin only) |
-| PATCH | `/api/admin/property/:id/status` | Approve/reject listing |
-| GET | `/api/analytics` | Market analytics data |
-| GET | `/api/chat` | Get messages |
-| POST | `/api/chat/send` | Send message |
-
-### ML Service (`localhost:8000`)
-| Method | Route | Description |
-|---|---|---|
-| GET | `/` | Health check |
-| POST | `/predict-price` | Random Forest price prediction |
-| POST | `/investment-analysis` | 1Y/3Y/5Y ROI projections |
-| POST | `/recommend-properties` | AI property recommendations |
-| POST | `/ai-chat` | NLP chatbot response |
-| GET | `/crime-data?city=Bhopal` | City crime & safety score |
-
----
-
-## 👨‍💼 About This Project
-
-Built as a **major academic and industry-grade project** demonstrating:
-- Full-stack MERN development with Python microservice integration
-- Machine Learning integration (training + serving via REST API)
-- Real-time communication (Socket.IO)
-- Geospatial visualization (Leaflet maps)
-- Role-Based Access Control (RBAC)
-- Modern UI/UX with glassmorphism, micro-animations, dark design system
+| Area | Endpoints |
+|---|---|
+| **Health** | `GET /api/health` |
+| **Auth & MFA** | `POST /auth/register`, `POST /auth/login`, `POST /auth/mfa/verify`, `POST /auth/refresh`, `POST /auth/logout`, `POST /auth/verify-email`, `POST /auth/resend-verification`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `GET /auth/me`, `POST /auth/mfa/setup`, `POST /auth/mfa/enable`, `GET /auth/audit` |
+| **Properties & Wishlist** | `GET /properties`, `GET /properties/cities`, `GET /properties/localities`, `GET /properties/map`, `GET /properties/:id`, `GET /properties/mine`, `POST /properties`, `PATCH /properties/:id`, `PATCH /properties/:id/status`, `DELETE /properties/:id`, `POST /properties/bulk-upload`, `GET /properties/template/csv`, `GET /properties/wishlist`, `POST /properties/wishlist/toggle`, `POST /properties/wishlist/merge` |
+| **AI & ML** | `POST /ai/predict-price`, `POST /ai/investment-analysis`, `POST /ai/recommend`, `POST /ai/chat` |
+| **Chat (REST Polling)** | `GET /chat/conversations`, `GET /chat`, `POST /chat/send` |
+| **Admin, Leads & Agency** | `GET /admin/dashboard`, `PATCH /admin/property/:id/status`, `PATCH /admin/property/:id/agent`, `GET /admin/agents`, `GET /admin/users`, `POST /admin/retrain-model`, `GET /analytics`, `POST /leads`, `GET /leads`, `PATCH /leads/:id/status`, `GET /agency/branding`, `PUT /agency/branding`, `POST /upload` |

@@ -17,6 +17,7 @@ export default function PricePredictorPage() {
   const [furnished, setFurnished] = useState('Semi-Furnished');
 
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [result, setResult] = useState(null);
 
   const locationsByCity = {
@@ -64,6 +65,7 @@ export default function PricePredictorPage() {
   const handlePredict = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setError('');
     try {
       const res = await api.post('/ai/predict-price', {
         city,
@@ -78,7 +80,7 @@ export default function PricePredictorPage() {
       });
       setResult(res.data);
     } catch (err) {
-      console.error('Predict error:', err);
+      setError(err.response?.data?.message || 'Could not generate valuation right now. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -219,6 +221,13 @@ export default function PricePredictorPage() {
               <option value="Fully-Furnished">Fully-Furnished</option>
             </select>
           </div>
+
+          {error && (
+            <div className="p-3 bg-red-500/10 border border-red-500/30 text-red-400 text-xs rounded-xl flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
 
           <button 
             type="submit" disabled={loading}

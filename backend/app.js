@@ -27,10 +27,14 @@ require('dotenv').config();
 // minting secrets at boot would invalidate every session on each cold start.
 // Missing secrets there are fatal and must surface at deploy time, not as a
 // confusing 500 on the first login.
-try {
+if (process.env.NODE_ENV === 'production') {
   require('./utils/genKeys').ensureKeys({ silent: true });
-} catch (err) {
-  console.warn('[keys] Secret initialization notice:', err.message);
+} else {
+  try {
+    require('./utils/genKeys').ensureKeys({ silent: true });
+  } catch (err) {
+    console.warn('[keys] Secret initialization notice:', err.message);
+  }
 }
 
 const authRoutes = require('./routes/authRoutes');

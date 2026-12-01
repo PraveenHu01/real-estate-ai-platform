@@ -29,16 +29,10 @@ function ensureKeys({ silent = false } = {}) {
   }
 
   if (process.env.NODE_ENV === 'production') {
-    for (const name of missing) {
-      process.env[name] = REQUIRED[name]();
-    }
-    if (!silent) {
-      console.warn(
-        `[keys] Warning: Missing auth secrets in production environment: ${missing.join(', ')}. ` +
-        'Using in-memory secrets.'
-      );
-    }
-    return missing;
+    throw new Error(
+      `Missing required auth secrets in production: ${missing.join(', ')}. ` +
+      'Generate them with `npm run keys` and configure them as environment variables.'
+    );
   }
 
   let content = fs.existsSync(ENV_PATH) ? fs.readFileSync(ENV_PATH, 'utf8') : '';

@@ -53,7 +53,7 @@ export default function Footer() {
               <div className="w-10 h-10 rounded-xl overflow-hidden shadow-lg border border-blue-500/30">
                 <img src="/logo.png" alt="InvestAI Logo" className="w-full h-full object-cover" />
               </div>
-              <span className="text-xl font-bold text-white tracking-tight">Invest<span className="text-blue-500">AI</span></span>
+              <span className="text-xl font-bold tracking-tight whitespace-nowrap"><span className="text-black dark:text-white">Invest</span><span className="text-[#92400e] dark:text-[#facc15]">AI</span></span>
             </div>
             <p className="text-xs leading-relaxed text-slate-400">
               Next-generation AI-powered real estate investment platform delivering machine learning price predictions, 5-year ROI forecasts, and verified property advisory.

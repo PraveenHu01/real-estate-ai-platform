@@ -1,0 +1,108 @@
+<!doctype html>
+<!-- Run npm run dev, then open /check-theme.html. No backend or test framework needed. -->
+<html lang="en" data-theme="white" class="theme-white light">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Theme contrast check</title>
+<body>
+  <p id="result" role="status">Checking theme contrast…</p>
+  <header class="glass-nav">
+    <span id="brand" class="text-2xl font-extrabold tracking-tight whitespace-nowrap"><span id="brand-invest" class="text-black dark:text-white">Invest</span><span id="brand-ai" class="text-[#92400e] dark:text-[#facc15]">AI</span></span>
+    <span class="text-slate-400">Real Estate Platform</span>
+  </header>
+  <main class="glass-card">
+    <h1 class="text-white">Clear headings</h1>
+    <span id="hero" class="bg-gradient-to-r from-blue-400 via-indigo-300 to-purple-400 bg-clip-text text-transparent">AI Price Prediction</span>
+    <p id="regular" class="text-white">Regular text</p>
+    <p class="text-slate-200">Secondary text</p>
+    <p class="text-slate-400">Muted text</p>
+    <p class="text-blue-400">Gold accent</p>
+    <p class="text-emerald-400">Green accent</p>
+    <p class="text-violet-400">Violet accent</p>
+    <input placeholder="Search properties" aria-label="Search properties">
+    <button id="solid" class="bg-blue-600 text-white">Register</button>
+    <span id="badge" class="bg-blue-950/40 text-blue-300">Registered agency</span>
+    <button id="gradient" class="bg-gradient-to-r from-blue-600 via-blue-500 to-indigo-600 text-white"><span class="text-white">Post Property</span></button>
+    <button id="green" class="bg-gradient-to-r from-emerald-600 to-teal-600 text-white">Predict price</button>
+    <div id="panel" class="bg-gradient-to-r from-blue-950/40 via-slate-900/60 to-indigo-950/40"><p class="text-slate-400">Panel description</p></div>
+    <div id="filled" class="bg-gradient-to-r from-blue-600 to-indigo-700 text-white"><h3>Inquiry header</h3><span class="text-blue-200">Client desk</span></div>
+    <span id="modelled" class="bg-purple-600 text-white">Modelled estimate</span>
+    <span id="featured" class="bg-gradient-to-r from-amber-700 to-orange-700 text-white"><span class="text-white">Featured</span></span>
+    <span id="roi" class="bg-emerald-100 dark:bg-emerald-950 text-emerald-400">+12% (5Y)</span>
+    <div id="price" class="bg-slate-900/90"><span class="text-white">Property price</span><span class="text-slate-300">Price per sq.ft</span></div>
+    <div id="paper" class="bg-white text-slate-900"><span class="text-slate-700">Printed property details</span></div>
+    <div id="dialog" class="bg-white dark:bg-slate-900"><span class="text-slate-700 dark:text-slate-300">Inquiry form label</span></div>
+  </main>
+  <script type="module">
+    import './src/index.css';
+
+    const result = document.querySelector('#result');
+    const style = (selector, pseudo) => getComputedStyle(document.querySelector(selector), pseudo);
+    const luminance = (color) => color.match(/[\d.]+/g).slice(0, 3)
+      .map(Number).map(value => value / 255)
+      .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+      .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+    let checks = 0;
+    function assert(condition, label) {
+      if (!condition) throw new Error(label);
+      checks++;
+    }
+    function contrast(foreground, background, label) {
+      const values = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+      const ratio = (values[0] + 0.05) / (values[1] + 0.05);
+      assert(ratio >= 4.5, `${label}: ${ratio.toFixed(2)}:1 is below 4.5:1`);
+    }
+    const stops = selector => style(selector).backgroundImage.match(/rgba?\([^)]+\)/g);
+    function checkControls() {
+      for (const selector of ['#solid', '#modelled', '#roi']) {
+        contrast(style(selector).color, style(selector).backgroundColor, `${selector} label`);
+      }
+      for (const selector of ['#gradient', '#green', '#filled', '#featured']) {
+        for (const color of stops(selector)) {
+          contrast(style(selector).color, color, `${selector} label`);
+          for (const child of document.querySelector(selector).children) {
+            contrast(getComputedStyle(child).color, color, `${selector} child label`);
+          }
+        }
+      }
+      for (const child of document.querySelector('#price').children) {
+        contrast(getComputedStyle(child).color, style('#price').backgroundColor, 'Price label');
+      }
+      for (const selector of ['#paper', '#dialog']) {
+        contrast(style(`${selector} span`).color, style(selector).backgroundColor, `${selector} label`);
+      }
+    }
+    try {
+      document.querySelectorAll('*').forEach(element => { element.style.transition = 'none'; });
+      const page = style('body').backgroundColor;
+      assert(luminance(page) < luminance('rgb(237, 242, 247)'), 'Page should be softer than the previous light theme');
+      contrast(style('#brand-invest').color, style('header').backgroundColor, 'Invest wordmark');
+      contrast(style('#brand-ai').color, style('header').backgroundColor, 'AI wordmark');
+      for (const selector of ['#hero']) {
+        assert(style(selector).color === 'rgba(0, 0, 0, 0)', `${selector} must retain transparent gradient text`);
+        for (const color of stops(selector)) contrast(color, page, `${selector} gradient stop`);
+      }
+      for (const element of document.querySelectorAll('main > p, main > h1, header > .text-slate-400')) {
+        contrast(getComputedStyle(element).color, page, element.textContent);
+      }
+      contrast(style('input', '::placeholder').color, style('input').backgroundColor, 'Placeholder');
+      contrast(style('#badge').color, style('#badge').backgroundColor, 'Status badge');
+      checkControls();
+      for (const color of stops('#panel')) contrast(style('#panel p').color, color, 'Panel description');
+
+      // The white-theme overrides must disappear when the user switches to OLED.
+      document.documentElement.dataset.theme = 'dark';
+      document.documentElement.className = 'theme-dark dark';
+      assert(style('body').backgroundColor === 'rgb(5, 5, 5)', 'OLED background changed');
+      assert(style('#regular').color === 'rgb(255, 255, 255)', 'OLED text changed');
+      checkControls();
+      contrast(style('#brand-invest').color, style('body').backgroundColor, 'OLED Invest wordmark');
+      contrast(style('#brand-ai').color, style('body').backgroundColor, 'OLED AI wordmark');
+      result.textContent = `PASS: ${checks} theme contrast checks`;
+    } catch (error) {
+      result.textContent = `FAIL: ${error.message}`;
+      throw error;
+    }
+  </script>
+</body>
+</html>

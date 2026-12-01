@@ -13,7 +13,8 @@
     "seed": "node utils/seedData.js",
     "seed:users": "node utils/seedUsers.js",
     "seed:properties": "node utils/seedProperties.js",
-    "keys": "node utils/genKeys.js --print"
+    "keys": "node utils/genKeys.js --print",
+    "test": "node verify-auth.js && node db/properties.js && node db/chat.js && node controllers/propertyController.js && node utils/totp.js"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.0.2",

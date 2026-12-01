@@ -15,7 +15,17 @@ DATASET_PATH = os.path.join(BASE_DIR, "dataset.csv")
 # Vercel, written by train.py. predict_price() prefers it over the forest so a
 # price is never returned by an artifact that has silently lost its city
 # coverage (see the stale-one-hot comment in predict_price).
-VALUATION_PATH = os.path.join(BASE_DIR, "..", "backend", "utils", "valuationModel.json")
+VALUATION_PATH = next(
+    (
+        p for p in [
+            os.environ.get("VALUATION_MODEL_PATH"),
+            os.path.join(BASE_DIR, "..", "backend", "utils", "valuationModel.json"),
+            os.path.join(BASE_DIR, "valuationModel.json"),
+        ]
+        if p and os.path.exists(p)
+    ),
+    os.path.join(BASE_DIR, "..", "backend", "utils", "valuationModel.json"),
+)
 
 # Single source of truth for per-city market assumptions, used by the formula
 # fallback, the investment projection, and the safety lookup. Values are the

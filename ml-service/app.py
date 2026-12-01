@@ -1,6 +1,7 @@
 import os
 import re
 from typing import Optional, List
+import pandas as pd
 from fastapi import FastAPI, HTTPException, Header, Depends, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, validator
@@ -25,9 +26,14 @@ async def add_security_headers(request: Request, call_next):
     return response
 
 # Enable CORS for React frontend & Node backend
+_cors_origins = [
+    o.strip() for o in os.environ.get(
+        "ALLOWED_ORIGINS", "http://localhost:3000,http://localhost:5000,http://localhost"
+    ).split(",") if o.strip()
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_cors_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
@@ -205,7 +211,6 @@ def investment_analysis(req: InvestmentRequest):
 def recommend_properties(req: RecommendationRequest):
     try:
         if ai_engine.dataset is None and os.path.exists(DATASET_PATH):
-            # pyrefly: ignore [unknown-name]
             ai_engine.dataset = pd.read_csv(DATASET_PATH)
 
         if ai_engine.dataset is None or len(ai_engine.dataset) == 0:

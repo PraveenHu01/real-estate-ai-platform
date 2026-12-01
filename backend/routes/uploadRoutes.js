@@ -45,7 +45,7 @@ const PREFIX = 'listings/';
  * VITE_API_BASE_URL, this route stops authenticating and needs a token minted
  * through the axios client instead (generateClientTokenFromReadWriteToken).
  */
-router.post('/', authMiddleware, roleMiddleware(['Seller']), uploadLimiter, async (req, res) => {
+router.post('/', authMiddleware, roleMiddleware(['Buyer', 'Seller', 'Agent', 'Admin']), uploadLimiter, async (req, res) => {
   if (!process.env.BLOB_READ_WRITE_TOKEN) {
     // Said plainly rather than as a generic 500: this is a missing deploy
     // variable, and the message is what tells whoever set it up.

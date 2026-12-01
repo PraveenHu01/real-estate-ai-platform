@@ -15,7 +15,8 @@
     "install:all": "npm install --omit=dev && cd backend && npm install --omit=dev && cd ../frontend && npm install --include=dev",
     "build": "cd frontend && npm run build",
     "db:migrate": "cd backend && npm run db:migrate",
-    "keys": "cd backend && npm run keys"
+    "keys": "cd backend && npm run keys",
+    "test": "cd backend && npm test"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.0.2",

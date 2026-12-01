@@ -59,13 +59,13 @@ export default function PropertyCard({ property }) {
                 by `image_type`, which the listings API does not return at all,
                 so every card unconditionally claimed "Real Photos". */}
             {property.modelled && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/80 text-white backdrop-blur-md flex items-center space-x-1 border border-purple-400/40">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-600 text-white backdrop-blur-md flex items-center space-x-1 border border-purple-400/40">
                 <Sparkles className="w-2.5 h-2.5" />
                 <span>Modelled estimate</span>
               </span>
             )}
             {property.isFeatured && (
-              <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-white backdrop-blur-md flex items-center space-x-1">
+              <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-gradient-to-r from-amber-700 to-orange-700 text-white backdrop-blur-md flex items-center space-x-1">
                 <Star className="w-3 h-3 fill-current" />
                 <span>Featured</span>
               </span>
@@ -85,8 +85,8 @@ export default function PropertyCard({ property }) {
 
           {/* Price Tag Overlay */}
           <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between">
-            <div>
-              <span className="text-xl font-black text-white drop-shadow-md">{priceDisplay}</span>
+            <div className="rounded-lg bg-slate-900/90 px-2.5 py-1">
+              <span className="text-xl font-black text-white">{priceDisplay}</span>
               {perSqft && (
                 <span className="block text-[11px] text-slate-300 font-medium">₹{perSqft} / sq.ft</span>
               )}
@@ -94,7 +94,7 @@ export default function PropertyCard({ property }) {
             {/* `!= null` rather than a truthy check, so a genuine 0% ROI shows
                 as 0% instead of vanishing. */}
             {property.roi_5y_pct != null && (
-              <div className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 font-bold text-xs flex items-center space-x-1 backdrop-blur-md">
+              <div className="px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-950 border border-emerald-500/40 text-emerald-400 font-bold text-xs flex items-center space-x-1 backdrop-blur-md">
                 <TrendingUp className="w-3.5 h-3.5" />
                 <span>{property.roi_5y_pct > 0 ? '+' : ''}{property.roi_5y_pct}% (5Y)</span>
               </div>

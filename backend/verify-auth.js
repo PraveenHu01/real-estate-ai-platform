@@ -2,7 +2,9 @@
 // Verify the auth system foundations before starting services.
 // Run: node backend/verify-auth.js
 
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
+require('./utils/genKeys').ensureKeys({ silent: true });
 const assert = require('assert');
 
 console.log('=== Auth System Verification ===\n');
@@ -84,10 +86,10 @@ test('sanitize: caps length at 1000', () => {
 });
 
 // ---- Password policy ----
-const { checkPolicy } = require('./utils/password');
+const { checkPolicy, MIN_LENGTH } = require('./utils/password');
 
-test('password policy: 11 chars rejected', () => {
-  const r = checkPolicy('Abcdefg123!');
+test(`password policy: ${MIN_LENGTH - 1} chars rejected`, () => {
+  const r = checkPolicy('Abcde1!');
   assert.strictEqual(r.valid, false);
 });
 

@@ -4,12 +4,12 @@
 
 @layer base {
   :root {
-    --bg-main: #f8fafc;
-    --bg-card: rgba(255, 255, 255, 0.95);
-    --bg-nav: rgba(255, 255, 255, 0.90);
-    --border-main: #e2e8f0;
+    --bg-main: #e8edf2;
+    --bg-card: #f4f7fa;
+    --bg-nav: rgba(230, 236, 242, 0.97);
+    --border-main: #cbd5e1;
     --text-main: #0f172a;
-    --text-muted: #64748b;
+    --text-muted: #526174;
 
     /* Theme-swap timing. Kept in step with the view-transition duration below
        and with TRANSITION_MS in ThemeContext, which must be the longest of the
@@ -22,12 +22,12 @@
   [data-theme="light"],
   .theme-white,
   .light {
-    --bg-main: #f8fafc;
-    --bg-card: rgba(255, 255, 255, 0.95);
-    --bg-nav: rgba(255, 255, 255, 0.90);
-    --border-main: #e2e8f0;
+    --bg-main: #e8edf2;
+    --bg-card: #f4f7fa;
+    --bg-nav: rgba(230, 236, 242, 0.97);
+    --border-main: #cbd5e1;
     --text-main: #0f172a;
-    --text-muted: #64748b;
+    --text-muted: #526174;
   }
 
   [data-theme="dark"],
@@ -166,25 +166,25 @@ html.theme-transition .leaflet-container * {
 }
 
 /* ==========================================================================
-   WHITE / LIGHT THEME STYLING OVERRIDES
+   WHITE / LIGHT THEME STYLING OVERRIDES (SOFT PLATINUM / WARM SLATE)
    ========================================================================== */
 [data-theme="white"],
 [data-theme="light"],
 .theme-white {
   /* Cards & Elevated Containers */
   .glass-card {
-    background: #ffffff;
-    border-color: #e2e8f0;
-    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.04), 0 8px 10px -6px rgba(0, 0, 0, 0.02);
+    background: var(--bg-card);
+    border-color: #cbd5e1;
+    box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.05), 0 8px 10px -6px rgba(15, 23, 42, 0.03);
   }
 
   .glass-nav {
-    background: rgba(255, 255, 255, 0.92);
-    border-bottom-color: #e2e8f0;
-    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04);
+    background: var(--bg-nav);
+    border-bottom-color: #cbd5e1;
+    box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.05);
   }
 
-  /* Background overrides */
+  /* Background overrides - soft slate palette instead of blinding pure white */
   .bg-slate-950,
   .bg-slate-900,
   .bg-slate-900\/95,
@@ -195,8 +195,8 @@ html.theme-transition .leaflet-container * {
   .bg-slate-900\/50,
   .bg-slate-900\/40,
   .bg-neutral-900 {
-    background-color: #ffffff;
-    border-color: #e2e8f0;
+    background-color: var(--bg-card);
+    border-color: #cbd5e1;
   }
 
   .bg-slate-800,
@@ -207,11 +207,11 @@ html.theme-transition .leaflet-container * {
   .bg-slate-800\/50,
   .bg-slate-800\/40,
   .bg-slate-850 {
-    background-color: #f1f5f9;
+    background-color: #e2e8f0;
   }
 
   .bg-slate-700 {
-    background-color: #e2e8f0;
+    background-color: #cbd5e1;
   }
 
   /* Borders & Dividers */
@@ -225,66 +225,55 @@ html.theme-transition .leaflet-container * {
   .border-slate-700\/50,
   .border-neutral-700,
   .border-neutral-800 {
-    border-color: #e2e8f0;
+    border-color: #cbd5e1;
   }
 
   .divide-slate-800 > :not([hidden]) ~ :not([hidden]),
   .divide-slate-700 > :not([hidden]) ~ :not([hidden]) {
-    border-color: #e2e8f0;
+    border-color: #cbd5e1;
   }
 
-  /* Typography */
+  /* Dark ink for regular type; bronze is reserved for accent text. */
   h1:not([class*="bg-clip-text"]):not([class*="text-transparent"]),
   h2:not([class*="bg-clip-text"]):not([class*="text-transparent"]),
   h3:not([class*="bg-clip-text"]):not([class*="text-transparent"]),
   h4:not([class*="bg-clip-text"]):not([class*="text-transparent"]),
   h5:not([class*="bg-clip-text"]):not([class*="text-transparent"]),
   h6:not([class*="bg-clip-text"]):not([class*="text-transparent"]) {
-    color: #0f172a;
+    color: var(--text-main);
   }
 
   .text-white:not([class*="bg-blue"]):not([class*="bg-emerald"]):not([class*="bg-purple"]):not([class*="bg-indigo"]):not([class*="bg-violet"]):not([class*="bg-amber"]):not([class*="bg-red"]):not([class*="bg-gradient"]):not([class*="badge"]):not([class*="bg-gold"]) {
-    color: #0f172a;
+    color: var(--text-main);
   }
 
   .text-slate-100,
   .text-slate-200 {
-    color: #0f172a;
+    color: var(--text-main);
   }
 
   .text-slate-300 {
     color: #334155;
   }
 
-  .text-slate-400 {
-    color: #64748b;
-  }
-
+  .text-slate-400,
   .text-slate-500 {
-    color: #64748b;
-  }
-
-  /* Gradient Headlines adaptation */
-  .from-white {
-    --tw-gradient-from: #0f172a !important;
-  }
-  .via-slate-100 {
-    --tw-gradient-stops: #0f172a, #1e293b, var(--tw-gradient-to, rgba(30, 41, 59, 0)) !important;
+    color: var(--text-muted);
   }
 
   /* Form Controls */
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
   select,
   textarea {
-    background-color: #ffffff !important;
+    background-color: var(--bg-card) !important;
     border-color: #cbd5e1 !important;
     color: #0f172a !important;
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+    box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
   }
 
   input::placeholder,
   textarea::placeholder {
-    color: #94a3b8 !important;
+    color: var(--text-muted) !important;
   }
 
   input:focus,
@@ -296,7 +285,7 @@ html.theme-transition .leaflet-container * {
   }
 
   select option {
-    background-color: #ffffff;
+    background-color: var(--bg-card);
     color: #0f172a;
   }
 
@@ -304,15 +293,19 @@ html.theme-transition .leaflet-container * {
   .hover\:bg-slate-800\/60:hover,
   .hover\:bg-slate-800:hover,
   .hover\:bg-slate-700:hover {
-    background-color: #f1f5f9 !important;
-    color: #0f172a !important;
+    background-color: #e2e8f0 !important;
+    color: var(--text-main) !important;
+  }
+
+  .hover\:text-white:hover {
+    color: var(--text-main) !important;
   }
 
   .hover\:border-slate-700:hover {
-    border-color: #cbd5e1 !important;
+    border-color: #94a3b8 !important;
   }
 
-  /* Keep high-contrast buttons & tags crisp with white text */
+  /* Filled controls keep white labels; clipped text must stay transparent. */
   .bg-blue-600,
   .bg-indigo-600,
   .bg-emerald-600,
@@ -321,15 +314,31 @@ html.theme-transition .leaflet-container * {
   .bg-amber-600,
   .bg-red-600,
   .bg-gold-600,
-  [class*="bg-gradient-to-"] {
-    color: #ffffff;
+  [class*="bg-gradient-to-"].text-white {
+    color: #fffdf0 !important;
   }
 
-  /* Custom Scrollbar for White Theme */
-  scrollbar-color: #cbd5e1 #f8fafc;
+  /* Dark decorative panels also need light surfaces behind their dark type. */
+  :is(.from-blue-900\/20, .from-blue-900\/30, .from-blue-950\/20, .from-blue-950\/40) {
+    background-image: linear-gradient(to right, #f1ede3, #e5ebf1);
+  }
+
+  .hover\:bg-blue-600.hover\:text-white:hover {
+    color: #fffdf0 !important;
+  }
+
+  .bg-blue-950\/40, .bg-blue-950\/50, .bg-blue-950\/60,
+  .hover\:bg-blue-950\/40:hover { background-color: #efe8d6; }
+  .bg-emerald-950\/40,
+  .hover\:bg-emerald-950\/40:hover { background-color: #e1eee8; }
+  .bg-red-950\/40, .bg-red-900\/60 { background-color: #fbe8e8; }
+  .hover\:bg-violet-950\/40:hover { background-color: #eee6f5; }
+
+  /* Custom Scrollbar for Light Theme */
+  scrollbar-color: #cbd5e1 #e8edf2;
 
   ::-webkit-scrollbar-track {
-    background: #f8fafc;
+    background: #e8edf2;
   }
 
   ::-webkit-scrollbar-thumb {
@@ -339,6 +348,49 @@ html.theme-transition .leaflet-container * {
   ::-webkit-scrollbar-thumb:hover {
     background: #94a3b8;
   }
+}
+
+/* Filled controls need the same contrast behind white labels in both themes. */
+[data-theme] {
+  .bg-blue-500,
+  .bg-blue-600,
+  .bg-blue-600\/90,
+  .hover\:bg-blue-500:hover,
+  .hover\:bg-blue-600:hover {
+    background-color: #7f5c0f;
+  }
+
+  .from-blue-600,
+  .hover\:from-blue-500:hover {
+    --tw-gradient-from: #7f5c0f var(--tw-gradient-from-position);
+  }
+
+  .via-blue-500,
+  .via-indigo-600 {
+    --tw-gradient-stops: var(--tw-gradient-from), #7f5c0f var(--tw-gradient-via-position), var(--tw-gradient-to);
+  }
+
+  .to-indigo-600,
+  .to-indigo-700,
+  .hover\:to-indigo-500:hover {
+    --tw-gradient-to: #6b4d11 var(--tw-gradient-to-position);
+  }
+
+  .bg-emerald-600,
+  .hover\:bg-emerald-500:hover {
+    background-color: #047857;
+  }
+
+  .from-emerald-600,
+  .hover\:from-emerald-500:hover {
+    --tw-gradient-from: #047857 var(--tw-gradient-from-position);
+  }
+
+  .to-teal-600,
+  .hover\:to-teal-500:hover {
+    --tw-gradient-to: #0f766e var(--tw-gradient-to-position);
+  }
+
 }
 
 /* ==========================================================================
@@ -439,6 +491,164 @@ html.theme-transition .leaflet-container * {
     background: #423828;
   }
 }
+
+/* ==========================================================================
+   THEME-AWARE TEXT LEGIBILITY
+
+   The UI is authored dark-first, and tailwind.config.js remaps blue/indigo/gold
+   onto one warm gold ramp. Two consequences the theme blocks above did not
+   cover, both of which read as "text blending into the background":
+
+   1. White theme — the pale accent shades are gold at 100-500, so text-blue-400
+      (#e5c068) on the platinum card (#f8fafc) lands at 1.6:1. Same story for
+      emerald/red/purple/amber at those shades. The block above only remapped
+      the slate ramp, so every badge, link, stat label and icon drawn in an
+      accent colour washed out.
+   2. OLED theme — the block above remaps backgrounds, borders and inputs but
+      never text, so the dark slate shades stayed dark on near-black.
+
+   Both are fixed by shade, not per component, so the rules hold for markup
+   added later. Selectors are keyed off [data-theme] (ThemeProvider always sets
+   it on <html> and <body>) and are one class deeper than the Tailwind utility
+   they override, so no !important is needed for plain colours.
+   ========================================================================== */
+
+/* --- White theme: pull pale accent type down to an AA-legible tone --------
+   Targets are exact utility classes, never [class*="text-"] — the
+   hero headline is bg-clip-text/text-transparent and a broad match would
+   repaint them into flat blocks of colour. Ratios are against the card
+   (#f4f7fa); all clear 4.5:1 there and on the page (#e8edf2).
+
+   600 is folded into the gold family only: the remap makes blue-600 (#b88e28)
+   far lighter than a stock 600, so it still read at ~2.7:1 on the bg-blue-100
+   chips. The other ramps keep their stock 600, which is already dark enough. */
+[data-theme="white"] :is(
+  .text-blue-100, .text-blue-200, .text-blue-300, .text-blue-400, .text-blue-500,
+  .text-indigo-100, .text-indigo-200, .text-indigo-300, .text-indigo-400, .text-indigo-500,
+  .text-gold-100, .text-gold-200, .text-gold-300, .text-gold-400, .text-gold-500,
+  .text-brand-100, .text-brand-200, .text-brand-300, .text-brand-400, .text-brand-500,
+  .text-amber-100, .text-amber-200, .text-amber-300, .text-amber-400, .text-amber-500,
+  .text-yellow-100, .text-yellow-200, .text-yellow-300, .text-yellow-400, .text-yellow-500,
+  .text-blue-600, .text-indigo-600, .text-gold-600, .text-brand-600,
+  .hover\:text-blue-300:hover, .hover\:text-blue-400:hover, .hover\:text-blue-600:hover,
+  .group:hover .group-hover\:text-blue-400
+) {
+  color: #7f5c0f; /* 5.5:1 — bronze, keeps the gold identity */
+}
+
+[data-theme="white"] :is(
+  .text-emerald-100, .text-emerald-200, .text-emerald-300, .text-emerald-400, .text-emerald-500,
+  .text-green-100, .text-green-200, .text-green-300, .text-green-400, .text-green-500,
+  .text-teal-100, .text-teal-200, .text-teal-300, .text-teal-400, .text-teal-500,
+  .hover\:text-emerald-300:hover, .hover\:text-emerald-400:hover
+) {
+  color: #047857; /* 5.0:1 */
+}
+
+[data-theme="white"] :is(
+  .text-red-100, .text-red-200, .text-red-300, .text-red-400, .text-red-500,
+  .text-rose-100, .text-rose-200, .text-rose-300, .text-rose-400, .text-rose-500,
+  .hover\:text-red-400:hover
+) {
+  color: #b91c1c; /* 6.0:1 */
+}
+
+[data-theme="white"] :is(
+  .text-purple-100, .text-purple-200, .text-purple-300, .text-purple-400, .text-purple-500,
+  .text-violet-100, .text-violet-200, .text-violet-300, .text-violet-400, .text-violet-500,
+  .text-fuchsia-100, .text-fuchsia-200, .text-fuchsia-300, .text-fuchsia-400, .text-fuchsia-500,
+  .hover\:text-purple-300:hover, .hover\:text-violet-300:hover
+) {
+  color: #6d28d9; /* 6.5:1 */
+}
+
+[data-theme="white"] :is(
+  .text-sky-100, .text-sky-200, .text-sky-300, .text-sky-400, .text-sky-500,
+  .text-cyan-100, .text-cyan-200, .text-cyan-300, .text-cyan-400, .text-cyan-500
+) {
+  color: #0e7490; /* 4.9:1 */
+}
+
+[data-theme="white"] :is(.text-orange-300, .text-orange-400, .text-orange-500) {
+  color: #c2410c; /* 4.8:1 */
+}
+
+[data-theme="white"] :is(.text-lime-300, .text-lime-400, .text-lime-500) {
+  color: #4d7c0f; /* 4.6:1 */
+}
+
+/* --- ...but a saturated fill is dark in both themes, so keep type white ---
+   Gradient buttons and solid accent fills stay saturated in the white theme,
+   so pale accent labels
+   sitting on them must not be darkened — e.g. the gradient modal header in
+   LeadCaptureModal and the import button in BulkPropertyUploader both use
+   text-blue-200 on from-blue-600. One class deeper than the rules above. */
+[data-theme="white"] :is(
+  [class*="bg-gradient-to-"].text-white,
+  .bg-blue-500, .bg-blue-600, .bg-blue-700,
+  .bg-indigo-500, .bg-indigo-600, .bg-indigo-700,
+  .bg-gold-500, .bg-gold-600, .bg-brand-500, .bg-brand-600,
+  .bg-amber-500, .bg-amber-600,
+  .bg-emerald-500, .bg-emerald-600, .bg-emerald-700,
+  .bg-teal-600, .bg-red-500, .bg-red-600, .bg-red-700,
+  .bg-purple-500, .bg-purple-600, .bg-violet-500, .bg-violet-600,
+  .bg-sky-600, .bg-cyan-600
+) :is(
+  h1, h2, h3, h4, h5, h6, .text-white, .hover\:text-white:hover,
+  .text-blue-100, .text-blue-200, .text-blue-300,
+  .text-indigo-100, .text-indigo-200, .text-indigo-300,
+  .text-gold-100, .text-gold-200, .text-gold-300,
+  .text-brand-100, .text-brand-200, .text-brand-300,
+  .text-amber-100, .text-amber-200, .text-amber-300,
+  .text-emerald-100, .text-emerald-200, .text-emerald-300,
+  .text-teal-100, .text-teal-200, .text-teal-300,
+  .text-red-100, .text-red-200, .text-red-300,
+  .text-purple-100, .text-purple-200, .text-purple-300,
+  .text-violet-100, .text-violet-200, .text-violet-300,
+  .text-sky-100, .text-sky-200, .text-sky-300,
+  .text-cyan-100, .text-cyan-200, .text-cyan-300
+) {
+  color: #fffdf0 !important;
+}
+
+/* --- White theme: bg-clip-text gradient headlines -------------------------
+   These paint the type with the gradient itself, so a colour override does
+   nothing — the stop variables have to move. The Home hero (from-blue-400 via-indigo-300
+   to-purple-400), which otherwise faded to pale gold on the light page.
+   via-* hardcodes its colour inside --tw-gradient-stops rather than behind a
+   variable, so that stop must be rewritten in full. */
+[data-theme="white"] .bg-clip-text.from-blue-400 {
+  --tw-gradient-from: #7f5c0f var(--tw-gradient-from-position) !important;
+}
+
+[data-theme="white"] .bg-clip-text.via-indigo-300 {
+  --tw-gradient-stops: var(--tw-gradient-from), #6b4d11 var(--tw-gradient-via-position),
+    var(--tw-gradient-to) !important;
+}
+
+[data-theme="white"] .bg-clip-text.to-purple-400 {
+  --tw-gradient-to: #6d28d9 var(--tw-gradient-to-position) !important;
+}
+
+/* --- OLED theme: lift dark slate type off the near-black background -------
+   Shade order is preserved (900 was the most prominent, so it becomes the
+   brightest) to keep the hierarchy the markup intended. */
+[data-theme="dark"] .text-slate-900 { color: #f5f5f4; }
+[data-theme="dark"] .text-slate-800 { color: #e7e5e4; }
+[data-theme="dark"] .text-slate-700 { color: #d6d3d1; }
+[data-theme="dark"] .text-slate-600 { color: #a8a29e; } /* muted — empty-state icons */
+
+/* --- ...except on surfaces that are light in both themes ------------------
+   Leaflet paints its popups white from its own stylesheet, and
+   BrochureGenerator is a printable sheet pinned to bg-white — both keep dark
+   type in the OLED theme. The second selector catches the brochure root, which
+   carries bg-white and text-slate-900 on the same element. Surfaces with a
+   dark background variant (such as the inquiry dialog) are not paper. */
+[data-theme="dark"] :is(.bg-white:not([class*="dark:bg-"]), .leaflet-popup-content) .text-slate-900,
+[data-theme="dark"] .bg-white.text-slate-900:not([class*="dark:bg-"]) { color: #0f172a; }
+[data-theme="dark"] :is(.bg-white:not([class*="dark:bg-"]), .leaflet-popup-content) .text-slate-800 { color: #1e293b; }
+[data-theme="dark"] :is(.bg-white:not([class*="dark:bg-"]), .leaflet-popup-content) .text-slate-700 { color: #334155; }
+[data-theme="dark"] :is(.bg-white:not([class*="dark:bg-"]), .leaflet-popup-content) .text-slate-600 { color: #475569; }
 
 @layer utilities {
   .glow-blue,

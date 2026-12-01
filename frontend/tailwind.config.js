@@ -4,6 +4,11 @@ export default {
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
+  // Without this, `dark:` defaults to the `media` strategy and follows the OS
+  // setting instead of the in-app toggle — so `dark:` variants inverted against
+  // the theme whenever the two disagreed. ThemeProvider puts `.dark` on <html>
+  // in OLED mode and removes it in white mode, so `class` tracks the toggle.
+  darkMode: 'class',
   theme: {
     extend: {
       colors: {

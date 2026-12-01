@@ -42,6 +42,9 @@ jobs:
       - name: Verify icon imports resolve
         run: cd frontend && node check-icons.cjs
 
+      - name: Run backend unit & security checks
+        run: npm test
+
       - name: Audit environment variables
         run: node check-env.js
 

@@ -134,7 +134,7 @@ async function findLeads({ status, propertyId, assignedAgentId, limit = 50, offs
   }
 }
 
-async function updateLeadStatus(id, { status, notes, assignedAgentId }) {
+async function updateLeadStatus(id, { status, notes, assignedAgentId }, agentScopeId = null) {
   const now = Date.now();
   try {
     const updates = ['updated_at = $2'];
@@ -153,12 +153,18 @@ async function updateLeadStatus(id, { status, notes, assignedAgentId }) {
       updates.push(`assigned_agent_id = $${params.length}`);
     }
 
-    const sql = `UPDATE leads SET ${updates.join(', ')} WHERE id = $1 RETURNING *`;
+    let scopeClause = '';
+    if (agentScopeId) {
+      params.push(agentScopeId);
+      scopeClause = ` AND assigned_agent_id = $${params.length}`;
+    }
+
+    const sql = `UPDATE leads SET ${updates.join(', ')} WHERE id = $1${scopeClause} RETURNING *`;
     const row = await queryOne(sql, params);
     return toLead(row);
   } catch (err) {
     console.warn('[leads] updateLeadStatus fallback:', err.message);
-    const lead = memoryLeads.find(l => l.id === id);
+    const lead = memoryLeads.find(l => l.id === id && (!agentScopeId || l.assignedAgentId === agentScopeId));
     if (lead) {
       if (status) lead.status = status;
       if (notes !== undefined) lead.notes = notes;

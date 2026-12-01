@@ -791,10 +791,11 @@ if (require.main === module) {
     title: 'ok', status: 'Approved', is_featured: true, seller_id: 'someone-else',
     assigned_agent_id: 'agent-1', ai_rating: 9.9,
   });
-  assert.ok(!hostile.sql.includes('is_featured'), 'owner cannot self-feature');
-  assert.ok(!hostile.sql.includes('seller_id ='), 'owner cannot reassign ownership');
-  assert.ok(!hostile.sql.includes('assigned_agent_id'), 'owner cannot assign an agent');
-  assert.ok(!hostile.sql.includes('ai_rating'), 'owner cannot set its own AI rating');
+  const hostileSetClause = hostile.sql.split('WHERE')[0];
+  assert.ok(!hostileSetClause.includes('is_featured'), 'owner cannot self-feature');
+  assert.ok(!hostileSetClause.includes('seller_id ='), 'owner cannot reassign ownership');
+  assert.ok(!hostileSetClause.includes('assigned_agent_id'), 'owner cannot assign an agent');
+  assert.ok(!hostileSetClause.includes('ai_rating'), 'owner cannot set its own AI rating');
   assert.strictEqual(hostile.params.filter((p) => p === 'Approved').length, 0,
     'a supplied status:Approved never reaches the params');
 
@@ -824,7 +825,7 @@ if (require.main === module) {
   const withSeller = buildOwnerUpdate('prop-1', 'seller-9', {}, { seller: { phone: '+919876543210' } });
   assert.ok(withSeller.sql.includes('seller_phone = $1'), 'seller.phone maps to seller_phone');
   assert.strictEqual(withSeller.params[0], '+919876543210', 'phone bound');
-  assert.ok(!withSeller.sql.includes('seller_id'), 'the nested seller cannot touch seller_id');
+  assert.ok(!withSeller.sql.split('WHERE')[0].includes('seller_id'), 'the nested seller cannot touch seller_id');
 
   // An empty patch is a client error, not an UPDATE with an empty SET list
   // (which is a syntax error Postgres would reject at run time).

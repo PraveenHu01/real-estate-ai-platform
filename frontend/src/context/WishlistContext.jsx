@@ -91,7 +91,7 @@ export const WishlistProvider = ({ children }) => {
     setWishlistStatus('loading');
     setError('');
     const results = await Promise.all(
-      ids.map((id) => api.get(`/properties/${id}`).then((r) => r.data.property).catch(() => null))
+      ids.map((id) => api.get(`/properties/${id}`).then((r) => r.data?.property ?? r.data).catch(() => null))
     );
     setSavedProperties(results.filter(Boolean));
     setWishlistStatus('ready');
@@ -141,7 +141,8 @@ export const WishlistProvider = ({ children }) => {
       if (!wasSaved) {
         try {
           const res = await api.get(`/properties/${propertyId}`);
-          setSavedProperties((prev) => [...prev, res.data.property]);
+          const prop = res.data?.property ?? res.data;
+          if (prop?.id) setSavedProperties((prev) => [...prev, prop]);
         } catch { /* the id is stored; the row is filled in on next load */ }
       }
       return;
@@ -158,7 +159,10 @@ export const WishlistProvider = ({ children }) => {
       if (res.data.saved) {
         try {
           const row = await api.get(`/properties/${propertyId}`);
-          setSavedProperties((prev) => [...prev.filter((p) => p.id !== propertyId), row.data.property]);
+          const prop = row.data?.property ?? row.data;
+          if (prop?.id) {
+            setSavedProperties((prev) => [...prev.filter((p) => p.id !== propertyId), prop]);
+          }
         } catch { /* id is saved; the row appears on the next wishlist load */ }
       }
     } catch (err) {

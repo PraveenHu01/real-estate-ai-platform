@@ -1,8 +1,26 @@
 const express = require('express');
 const router = express.Router();
+const { z } = require('zod');
 const { getAgencySettings, updateAgencySettings } = require('../db/agency');
 const { authMiddleware } = require('../middleware/authMiddleware');
 const roleMiddleware = require('../middleware/roleMiddleware');
+
+const agencyUpdateSchema = z.object({
+  agencyName: z.string().trim().min(2).max(120).optional(),
+  tagline: z.string().trim().max(240).optional(),
+  logoUrl: z.string().trim().max(500).refine(
+    (u) => u === '' || /^https:\/\/[^\s]+$/i.test(u),
+    'logoUrl must be empty or an https:// URL'
+  ).optional(),
+  primaryColor: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, 'primaryColor must be a 6-digit hex color').optional(),
+  phone: z.string().trim().max(40).optional(),
+  whatsapp: z.string().trim().max(40).optional(),
+  email: z.string().trim().email('Invalid agency email').or(z.literal('')).optional(),
+  address: z.string().trim().max(300).optional(),
+  licenseNumber: z.string().trim().max(100).optional(),
+  customDomain: z.string().trim().max(200).optional(),
+  features: z.record(z.string().max(40), z.boolean()).optional(),
+});
 
 // Public route: Get agency branding configuration
 router.get('/branding', async (req, res) => {
@@ -21,33 +39,13 @@ router.get('/branding', async (req, res) => {
 // Protected route (Admin only): Update agency branding configuration
 router.put('/branding', authMiddleware, roleMiddleware(['Admin']), async (req, res) => {
   try {
-    const {
-      agencyName,
-      tagline,
-      logoUrl,
-      primaryColor,
-      phone,
-      whatsapp,
-      email,
-      address,
-      licenseNumber,
-      customDomain,
-      features,
-    } = req.body || {};
+    const parsed = agencyUpdateSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0]?.message || 'Invalid agency settings';
+      return res.status(400).json({ message: issue });
+    }
 
-    const updated = await updateAgencySettings({
-      agencyName,
-      tagline,
-      logoUrl,
-      primaryColor,
-      phone,
-      whatsapp,
-      email,
-      address,
-      licenseNumber,
-      customDomain,
-      features,
-    });
+    const updated = await updateAgencySettings(parsed.data);
 
     res.json({
       success: true,

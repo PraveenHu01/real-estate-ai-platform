@@ -1,0 +1,99 @@
+<!doctype html>
+<!-- Run npm run dev, then open /check-ai-chat.html. Requests stay in this page. -->
+<html lang="en" data-theme="white" class="theme-white light">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI chat check</title>
+<body>
+  <p id="result" role="status">Checking AI chat…</p>
+  <div id="root"></div>
+  <script type="module">
+    import React from 'react';
+    import { createRoot } from 'react-dom/client';
+    import AIChatbotWidget from './src/components/AIChatbotWidget.jsx';
+    import api from './src/services/api.js';
+    import './src/index.css';
+
+    const result = document.querySelector('#result');
+    const requests = [];
+    const originalAdapter = api.defaults.adapter;
+    api.defaults.adapter = config => new Promise((resolve, reject) => requests.push({ config, resolve, reject }));
+    const tick = () => new Promise(resolve => setTimeout(resolve, 30));
+    const input = () => document.querySelector('input[aria-label="Message the AI assistant"]');
+    const send = () => document.querySelector('#ai-chat-panel button[type="submit"]');
+    const feed = () => document.querySelector('[role="log"]');
+    const type = value => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input(), value);
+      input().dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    let checks = 0;
+    function assert(condition, label) {
+      if (!condition) throw new Error(label);
+      checks++;
+    }
+    const answer = reply => requests.at(-1).resolve({ data: { reply }, status: 200, headers: {}, config: requests.at(-1).config });
+    const fail = (data, code) => requests.at(-1).reject(Object.assign(new Error('Request failed'), {
+      isAxiosError: true, code, response: data ? { data, status: 429 } : undefined,
+      config: requests.at(-1).config,
+    }));
+
+    try {
+      createRoot(document.querySelector('#root')).render(React.createElement(AIChatbotWidget));
+      await tick();
+      document.querySelector('button[aria-controls="ai-chat-panel"]').click();
+      await tick();
+      const panel = document.querySelector('#ai-chat-panel').getBoundingClientRect();
+      assert(panel.top >= 0 && panel.bottom <= innerHeight, 'Chat must fit the viewport');
+      assert(send().disabled, 'Empty messages must not submit');
+      type('  Find a home in Bhopal  ');
+      await tick();
+      send().click();
+      await tick();
+      assert(JSON.parse(requests[0].config.data).message === 'Find a home in Bhopal', 'Send the trimmed message');
+      assert(requests[0].config.timeout === 30000, 'Requests must have a deadline');
+      assert(send().disabled, 'Disable send while waiting');
+      type('My next question');
+      input().form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      await tick();
+      assert(requests.length === 1, 'Do not send overlapping requests');
+      answer('A reply with line breaks.\n'.repeat(30));
+      await tick();
+      assert(feed().textContent.includes('A reply with line breaks.'), 'Show the reply');
+      assert(feed().scrollHeight - feed().clientHeight - feed().scrollTop < 2, 'Scroll to the newest reply');
+      assert(getComputedStyle(feed().lastElementChild.firstElementChild).whiteSpace === 'pre-wrap', 'Preserve reply formatting');
+      assert(input().value === 'My next question', 'Keep a draft typed while waiting');
+
+      send().click();
+      await tick();
+      fail({ message: 'AI request limit reached. Please try again later.' });
+      await tick();
+      assert(feed().textContent.includes('AI request limit reached.'), 'Show the server error');
+      assert(input().value === 'My next question', 'Restore failed messages for retry');
+
+      send().click();
+      await tick();
+      type('Keep this newer draft');
+      fail(undefined, 'ECONNABORTED');
+      await tick();
+      assert(feed().textContent.includes('took too long'), 'Explain request timeouts');
+      assert(input().value === 'Keep this newer draft', 'Never overwrite a newer draft');
+
+      send().click();
+      await tick();
+      answer('');
+      await tick();
+      assert(feed().textContent.includes('returned no answer'), 'Reject empty replies visibly');
+      assert(!send().disabled, 'Allow retry after failures');
+      document.querySelector('button[aria-label="Close AI assistant"]').click();
+      await tick();
+      assert(!document.querySelector('#ai-chat-panel'), 'Close the chat');
+      result.textContent = `PASS: ${checks} AI chat checks`;
+    } catch (error) {
+      result.textContent = `FAIL: ${error.message}`;
+      throw error;
+    } finally {
+      api.defaults.adapter = originalAdapter;
+    }
+  </script>
+</body>
+</html>
